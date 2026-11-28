@@ -493,6 +493,17 @@ const PeriodFilter=({value,onChange,intervalo,onIntervalo})=>{
   const [de,setDe]=useState(intervalo?.from||null);
   const [ate,setAte]=useState(intervalo?.to||null);
   const caixa=useRef(null);
+  // Posicao da caixa: sempre dentro da tela (no celular o botao fica na esquerda e a caixa vazava)
+  const [pos,setPos]=useState({left:0,width:308});
+  function abrirFechar(){
+    if(!aberto&&caixa.current){
+      const r=caixa.current.getBoundingClientRect(), vw=window.innerWidth||document.documentElement.clientWidth;
+      const width=Math.min(308,vw-16);
+      const x=Math.max(8,Math.min(r.right-width,vw-8-width));
+      setPos({left:x-r.left,width});
+    }
+    setAberto(v=>!v);
+  }
 
   useEffect(()=>{
     if(!aberto)return;
@@ -549,7 +560,7 @@ const PeriodFilter=({value,onChange,intervalo,onIntervalo})=>{
       })}
 
       <div ref={caixa} style={{position:'relative'}}>
-        <button onClick={()=>setAberto(v=>!v)} aria-pressed={ativo} aria-expanded={aberto}
+        <button onClick={abrirFechar} aria-pressed={ativo} aria-expanded={aberto}
           style={{...pill(ativo),display:'inline-flex',alignItems:'center',gap:6}}>
           <Icon name="calendar-range" size={13}/>
           {rotulo}
@@ -557,7 +568,7 @@ const PeriodFilter=({value,onChange,intervalo,onIntervalo})=>{
         </button>
 
         {aberto&&(
-          <div style={{position:'absolute',top:'calc(100% + 6px)',right:0,zIndex:40,width:308,
+          <div style={{position:'absolute',top:'calc(100% + 6px)',left:pos.left,zIndex:40,width:pos.width,boxSizing:'border-box',
             background:'var(--surface-card)',border:'1px solid var(--border-default)',
             borderRadius:'var(--radius-xl)',boxShadow:'var(--shadow-lg)',padding:'var(--space-4)'}}>
 
