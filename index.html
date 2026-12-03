@@ -6989,19 +6989,49 @@ function AppLogado({user,erroConexao}){
     }).catch(()=>setPerfil({admin:false}));
   },[]);
 
-  useEffect(()=>{carregar();},[periodo,intervalo,contasAtivas,mentorado]);
+  // Ao abrir, a 1a resposta marca as contas e isso disparava uma 2a carga
+  // completa igual. Agora essa marcacao nao recarrega.
+  const pularCarga=useRef(false);
+  useEffect(()=>{if(pularCarga.current){pularCarga.current=false;return;}carregar();},[periodo,intervalo,contasAtivas,mentorado]);
+  // Chave do que esta na tela: todas as contas ativas marcadas = "todas"
+  function chaveDados(){
+    let todas=[];try{todas=JSON.parse(localStorage.getItem('mlContasAtivas')||'[]');}catch{}
+    const sel=contasAtivas.slice().sort();
+    const ehTodas=!sel.length||(todas.length===sel.length&&todas.slice().sort().every((x,i)=>x===sel[i]));
+    return JSON.stringify([mentorado?.uid||'',periodo,periodo==='personalizado'?intervalo:null,ehTodas?[]:sel]);
+  }
+  // Ultimos numeros de cada periodo guardados no aparelho: aparecem na hora e atualizam por baixo
+  function lerCache(chave){try{return JSON.parse(localStorage.getItem('mlCache:'+chave)||'null');}catch{return null;}}
+  function salvarCache(chave,val){
+    try{
+      const txt=JSON.stringify(val);if(txt.length>2500000)return;
+      let idx=[];try{idx=JSON.parse(localStorage.getItem('mlCacheIdx')||'[]');}catch{}
+      idx=[chave,...idx.filter(k=>k!==chave)];
+      while(idx.length>6)localStorage.removeItem('mlCache:'+idx.pop());
+      for(let i=0;i<4;i++){try{localStorage.setItem('mlCache:'+chave,txt);break;}catch{const k=idx.pop();if(!k||k===chave)return;localStorage.removeItem('mlCache:'+k);}}
+      localStorage.setItem('mlCacheIdx',JSON.stringify(idx));
+    }catch{}
+  }
   async function carregar(force=false){
     if(force!==true&&!descartarSeNecessario())return;
     const currentRequest=++requestId.current;
+    const chave=chaveDados();
+    const guardado=lerCache(chave);
+    if(guardado&&dados?._chave!==chave)setDados({...guardado.r,hora:guardado.hora,_chave:chave,_doCache:guardado.hora});
     setLoading(true);setErr('');
     try{
       const r=await call('mlGetDados',{periodo,intervalo:periodo==='personalizado'?intervalo:null,contas:contasAtivas.length?contasAtivas:null,comoUid:mentorado?.uid||null});
       if(currentRequest!==requestId.current)return;
-      setDados({...r,hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})});
-      if(contasAtivas.length===0&&r.contas?.length)setContasAtivas(r.contas.filter(c=>c.ativa).map(c=>c.id));
+      const hora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+      setDados({...r,hora,_chave:chave});
+      salvarCache(chave,{r,hora});
+      if(!mentorado&&r.contas?.length){try{localStorage.setItem('mlContasAtivas',JSON.stringify(r.contas.filter(c=>c.ativa).map(c=>c.id)));}catch{}}
+      if(contasAtivas.length===0&&r.contas?.length){pularCarga.current=true;setContasAtivas(r.contas.filter(c=>c.ativa).map(c=>c.id));}
     }catch(e){if(currentRequest===requestId.current)setErr('Erro ao carregar: '+e.message);}
     finally{if(currentRequest===requestId.current)setLoading(false);}
   }
+  // Com numeros guardados deste periodo na tela, nao esconde nada enquanto atualiza
+  const telaCarregando=loading&&!(dados&&dados._chave===chaveDados());
   const toggleConta=id=>setContasAtivas(a=>a.includes(id)?(a.length>1?a.filter(x=>x!==id):a):[...a,id]);
   const escolherPeriodo=p=>{setIntervalo(null);setPeriodo(p);};
   const abrirMentorado=m=>{setMentorado(m.souEu?null:m);setContasAtivas([]);setView('dashboard');};
@@ -7059,9 +7089,9 @@ function AppLogado({user,erroConexao}){
           maxWidth:'var(--layout-max-content)',width:'100%',minWidth:0,animation:'rise var(--duration-slow) var(--ease-out)'}}>
           <div className="workspace-status" role="status" aria-live="polite">
             <span className={loading?'spin':undefined}><Icon name={loading?'loader-circle':err?'circle-alert':'circle-check'} size={14} color={err?'var(--status-danger-fg)':'var(--text-accent)'}/></span>
-            <span>{loading?'Atualizando dados…':err?'Atualização não concluída':dados?.hora?<>Dados recebidos às <time>{dados.hora}</time></>:'Aguardando dados'}</span>
-            {dados?.origem&&(
-              <span title={dados.tempos
+            <span>{loading?(dados?._doCache&&dados._chave===chaveDados()?<>Mostrando os números de <time>{dados._doCache}</time> · atualizando…</>:'Atualizando dados…'):err?'Atualização não concluída':dados?.hora?<>Dados recebidos às <time>{dados.hora}</time></>:'Aguardando dados'}</span>
+            {dados?.origem&&!loading&&(
+              <span onClick={()=>dados.tempos&&window.alert('Tempo de cada etapa:\n'+Object.entries(dados.tempos).map(([k,v])=>`${k}: ${(v/1000).toFixed(1)}s`).join('\n'))} title={dados.tempos
                 ? Object.entries(dados.tempos).map(([k,v])=>`${k}: ${(v/1000).toFixed(1)}s`).join('  ·  ')
                 : undefined}
                 style={{display:'inline-flex',alignItems:'center',gap:4,cursor:dados.tempos?'help':'default',
@@ -7078,7 +7108,7 @@ function AppLogado({user,erroConexao}){
             {err&&<div style={{marginTop:8}}><Btn variant="neutral" icon="refresh-cw" disabled={loading} onClick={carregar}>Tentar novamente</Btn></div>}
           </div>}
           {!dados&&!loading&&err?null:<>
-          {view==='dashboard'&&<ViewDashboard dados={dados} loading={loading} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} onRefresh={carregar} onIrParaAnuncios={revisarCustos} onIrParaPrejuizos={revisarPrejuizos} onIrParaSkus={()=>navegar('skus')} onIrParaContas={perfil?.admin?()=>navegar('contas'):null} somenteLeitura={Boolean(mentorado)}/>}
+          {view==='dashboard'&&<ViewDashboard dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} onRefresh={carregar} onIrParaAnuncios={revisarCustos} onIrParaPrejuizos={revisarPrejuizos} onIrParaSkus={()=>navegar('skus')} onIrParaContas={perfil?.admin?()=>navegar('contas'):null} somenteLeitura={Boolean(mentorado)}/>}
           {view==='dia'&&perfil?.admin&&<ViewDiaADia comoUid={mentorado?.uid||null} contasAtivas={contasAtivas}/>}
           {view==='pedidos'&&(
             <div>
@@ -7094,17 +7124,17 @@ function AppLogado({user,erroConexao}){
                   <PeriodFilter value={periodo} onChange={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo}/>
                 </div>
               </div>
-              <TabelaPedidos pedidos={dados?.pedidos} loading={loading} multiConta={multiConta} onRefresh={carregar} onIrParaAnuncios={revisarCustos} initialFilter={filtroPedidos} resetKey={`${periodo}-${contasAtivas.join(',')}`}/>
+              <TabelaPedidos pedidos={dados?.pedidos} loading={telaCarregando} multiConta={multiConta} onRefresh={carregar} onIrParaAnuncios={revisarCustos} initialFilter={filtroPedidos} resetKey={`${periodo}-${contasAtivas.join(',')}`}/>
             </div>
           )}
-          {view==='skus'&&<ViewSkus dados={dados} loading={loading} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} onRefresh={carregar} somenteLeitura={Boolean(mentorado)}/>}
-          {view==='anuncios'&&<ViewAnuncios dados={dados} loading={loading} onRefresh={carregar} onDirty={setDirty} initialSemCusto={filtroCustos} somenteLeitura={Boolean(mentorado)}/>}
-          {view==='curva'&&perfil?.admin&&<ViewCurvaABC dados={dados} loading={loading} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} admin={Boolean(perfil?.admin)&&!mentorado}/>}
+          {view==='skus'&&<ViewSkus dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} onRefresh={carregar} somenteLeitura={Boolean(mentorado)}/>}
+          {view==='anuncios'&&<ViewAnuncios dados={dados} loading={telaCarregando} onRefresh={carregar} onDirty={setDirty} initialSemCusto={filtroCustos} somenteLeitura={Boolean(mentorado)}/>}
+          {view==='curva'&&perfil?.admin&&<ViewCurvaABC dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} admin={Boolean(perfil?.admin)&&!mentorado}/>}
           {view==='full'&&<ViewEstoqueFull admin={Boolean(perfil?.admin)&&!mentorado} rotuloPeriodo={rotuloPeriodo} dadosGerais={dados} comoUid={mentorado?.uid||null}/>}
           {view==='coletas'&&perfil?.admin&&<ViewColetas admin={Boolean(perfil?.admin)&&!mentorado} comoUid={mentorado?.uid||null} contasAtivas={contasAtivas}/>}
           {view==='reposicao'&&perfil?.admin&&!mentorado&&<ViewReposicao contasAtivas={contasAtivas}/>}
           {view==='consulta'&&perfil?.admin&&<ViewConsulta contasAtivas={contasAtivas} periodo={periodo} intervalo={intervalo} rotuloPeriodo={rotuloPeriodo} contas={dados?.contas} comoUid={mentorado?.uid||null}/>}
-          {view==='trafego'&&perfil?.admin&&<ViewTrafego dados={dados} loading={loading} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta}/>}
+          {view==='trafego'&&perfil?.admin&&<ViewTrafego dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta}/>}
           {view==='concorrentes'&&perfil?.admin&&<ViewConcorrentes/>}
           {view==='ia'&&perfil?.admin&&<ViewIA dados={dados} loading={loading} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta}/>}
           {view==='hub'&&perfil?.admin&&<ViewHub perfil={perfil} mentoradoAtivo={mentorado} onAbrir={abrirMentorado} onVoltarParaMim={voltarParaMim}/>}
