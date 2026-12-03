@@ -1254,7 +1254,7 @@ function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,r
       )}
 
       {/* Índice ainda não cobre este período */}
-      {!loading&&onIrParaContas&&dados?.origem==='aovivo'&&(()=>{
+      {!loading&&onIrParaContas&&(dados?.origem==='aovivo'||dados?.origem==='misto')&&(()=>{
         const cob=dados.indice?.cobertura?.filter(c=>c.de)||[];
         const temAlgo=cob.length>0;
         return (
@@ -1266,7 +1266,8 @@ function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,r
                   <>
                     <strong>O índice ainda não cobre este período</strong><br/>
                     Indexado até agora: {cob.map(c=>`${c.conta} (${fmtData(c.de)} – ${fmtData(c.ate)})`).join(', ')}.
-                    Esta consulta foi buscar no Mercado Livre, por isso demorou.
+                    {dados.origem==='misto'?` Só ${(dados.contasAoVivo||[]).join(', ')} foi buscada no Mercado Livre.`:' Esta consulta foi buscar no Mercado Livre, por isso demorou.'}
+                    {' '}O sistema completa o índice sozinho a cada 15 minutos.
                   </>
                 ):(
                   <>
@@ -7066,7 +7067,7 @@ function AppLogado({user,erroConexao}){
                 style={{display:'inline-flex',alignItems:'center',gap:4,cursor:dados.tempos?'help':'default',
                 color:dados.origem==='indice'?'var(--status-success-fg)':'var(--text-subtle)'}}>
                 <Icon name={dados.origem==='indice'?'zap':'cloud-download'} size={11}/>
-                {dados.origem==='indice'?'do índice':'do Mercado Livre'}
+                {dados.origem==='indice'?'do índice':dados.origem==='misto'?`índice + ao vivo (${(dados.contasAoVivo||[]).join(', ')})`:'do Mercado Livre'}
                 {dados.tempos?.total!=null&&` · ${(dados.tempos.total/1000).toFixed(1)}s`}
               </span>
             )}
