@@ -1506,8 +1506,8 @@ function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,r
         </Card>
       )}
 
-      {/* Meta do mes: so o administrador, em periodos de mais de um dia */}
-      {!loading&&dados?.souAdmin&&!somenteLeitura&&!['hoje','ontem'].includes(periodo)&&!(periodo==='personalizado'&&intervalo?.from===intervalo?.to)&&(
+      {/* Meta do mes: so o administrador, em qualquer periodo (a meta e sempre do mes corrente) */}
+      {!loading&&dados?.souAdmin&&!somenteLeitura&&(
         <CardMeta meta={dados.metaMes} onSalvo={onRefresh}/>
       )}
 
