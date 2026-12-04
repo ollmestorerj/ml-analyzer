@@ -1142,6 +1142,112 @@ function ListaCanceladas({lista,total,multiConta}){
   );
 }
 
+const MESES_NOME=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function CardMeta({meta,onSalvo}){
+  const hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,7);
+  const nomeMes=MESES_NOME[Number((meta?.mes||hoje).slice(5,7))-1];
+  const [editando,setEditando]=useState(false);
+  const [valor,setValor]=useState(meta?.meta?String(meta.meta):'');
+  const [salvando,setSalvando]=useState(false);
+  async function salvar(){
+    const v=Number(String(valor).replace(/\./g,'').replace(',','.'));
+    if(!(v>=0)){window.alert('Digite um valor válido');return;}
+    setSalvando(true);
+    try{await call('mlMeuPerfil',{salvarMeta:{mes:meta?.mes||hoje,valor:v}});setEditando(false);onSalvo&&onSalvo(true);}
+    catch(e){window.alert('Não salvou: '+e.message);}
+    finally{setSalvando(false);}
+  }
+  const form=(
+    <div style={{display:'flex',gap:'var(--space-2)',alignItems:'center',flexWrap:'wrap'}}>
+      <span style={{fontSize:'var(--text-sm)',color:'var(--text-muted)'}}>Meta de faturamento de {nomeMes}: R$</span>
+      <input inputMode="decimal" value={valor} onChange={e=>setValor(e.target.value)} placeholder="150000" autoFocus
+        style={{height:36,width:140,padding:'0 10px',border:'1px solid var(--border-default)',borderRadius:'var(--radius-md)',fontSize:'var(--text-sm)'}}/>
+      <Btn size="sm" onClick={salvar} disabled={salvando}>{salvando?'Salvando…':'Salvar'}</Btn>
+      {meta&&<Btn size="sm" variant="neutral" onClick={()=>setEditando(false)}>Cancelar</Btn>}
+    </div>
+  );
+  if(!meta)return (
+    <Card>{editando?form:(
+      <button onClick={()=>setEditando(true)} style={{background:'none',border:'none',cursor:'pointer',display:'flex',alignItems:'center',gap:8,
+        color:'var(--text-accent)',fontWeight:'var(--weight-bold)',fontSize:'var(--text-sm)',padding:0}}>
+        <Icon name="target" size={16}/> Definir a meta de faturamento de {nomeMes}
+      </button>)}</Card>
+  );
+  const pct=Math.min(100,meta.pctRealizado||0), ondeDeveria=meta.meta>0?Math.min(100,meta.metaAteHoje/meta.meta*100):0;
+  const adiantado=meta.realizado>=meta.metaAteHoje;
+  const bate=meta.projecao!=null&&meta.projecao>=meta.meta;
+  // Grafico acumulado: realizado, projecao e linha da meta
+  const W=100,H=40, n=meta.diasNoMes;
+  const topo=Math.max(meta.meta,meta.projecao||0,meta.realizado)*1.05||1;
+  const x=d=>((d-1)/(n-1))*W, y=v=>H-(v/topo)*H;
+  const pr=meta.porDia.filter(p=>p.acumulado!=null).map((p,i)=>`${i?'L':'M'}${x(i+1).toFixed(2)},${y(p.acumulado).toFixed(2)}`).join(' ');
+  const pj=meta.porDia.map((p,i)=>p.projetado!=null?[i+1,p.projetado]:null).filter(Boolean);
+  const ultimoReal=meta.porDia.filter(p=>p.acumulado!=null).length;
+  const linhaProj=pj.length?`M${x(Math.max(1,ultimoReal-1)+0).toFixed(2)},${y(meta.realizadoAteOntem).toFixed(2)} `+pj.map(([d,v])=>`L${x(d).toFixed(2)},${y(v).toFixed(2)}`).join(' '):'';
+  return (
+    <Card>
+      <div style={{display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'var(--space-2)'}}>
+          <div style={{display:'flex',alignItems:'center',gap:8}}><Icon name="target" size={16} color="var(--text-accent)"/>
+            <Overline>Meta de {nomeMes}</Overline></div>
+          {!editando&&<button onClick={()=>{setValor(String(meta.meta));setEditando(true);}} style={{background:'none',border:'none',cursor:'pointer',color:'var(--text-muted)',fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)'}}>Mudar meta</button>}
+        </div>
+        {editando&&form}
+        <div>
+          <div style={{display:'flex',alignItems:'baseline',gap:'var(--space-2)',flexWrap:'wrap'}}>
+            <span className="tab" style={{fontSize:'var(--text-2xl)',fontWeight:'var(--weight-extrabold)',color:'var(--text-strong)'}}>{BRL(meta.realizado)}</span>
+            <span style={{fontSize:'var(--text-sm)',color:'var(--text-muted)'}}>de {BRL(meta.meta)}</span>
+            <span className="tab" style={{fontSize:'var(--text-lg)',fontWeight:'var(--weight-bold)',color:'var(--text-accent)',marginLeft:'auto'}}>{(meta.pctRealizado||0).toLocaleString('pt-BR',{maximumFractionDigits:1})}%</span>
+          </div>
+          <div style={{position:'relative',height:10,background:'var(--surface-sunken)',borderRadius:99,marginTop:8,overflow:'visible'}}>
+            <div style={{width:`${pct}%`,height:'100%',background:'var(--purple-500)',borderRadius:99}}/>
+            <div title="Onde deveria estar hoje" style={{position:'absolute',left:`${ondeDeveria}%`,top:-3,width:2,height:16,background:'var(--text-strong)',borderRadius:2}}/>
+          </div>
+          <div style={{fontSize:'var(--text-xs)',color:adiantado?'var(--status-success-fg)':'var(--status-danger-fg)',marginTop:6,fontWeight:'var(--weight-semibold)'}}>
+            {adiantado?'Adiantado':'Atrasado'}: para o ritmo da meta, o esperado até hoje era {BRL(meta.metaAteHoje)} ({adiantado?'+':''}{BRL(meta.realizado-meta.metaAteHoje)}).
+          </div>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:'var(--space-4)'}}>
+          <div>
+            <Overline>Previsão de fechamento</Overline>
+            <div className="tab" style={{fontSize:'var(--text-xl)',fontWeight:'var(--weight-bold)',color:bate?'var(--status-success-fg)':'var(--status-danger-fg)',marginTop:2}}>{meta.projecao!=null?BRL(meta.projecao):'—'}</div>
+            <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:3}}>{meta.projecao!=null?`${(meta.pctProjecao||0).toLocaleString('pt-BR',{maximumFractionDigits:0})}% da meta`:'aparece a partir do 2º dia do mês'}</div>
+          </div>
+          <div>
+            <Overline>Precisa por dia</Overline>
+            <div className="tab" style={{fontSize:'var(--text-xl)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)',marginTop:2}}>{meta.faltam>0?BRL(meta.precisaPorDia):'Meta batida'}</div>
+            <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:3}}>{meta.faltam>0?`faltam ${BRL(meta.faltam)} em ${meta.diasRestantes} dias`:'🎉'}</div>
+          </div>
+          <div>
+            <Overline>Média simples</Overline>
+            <div className="tab" style={{fontSize:'var(--text-xl)',fontWeight:'var(--weight-bold)',color:'var(--text-muted)',marginTop:2}}>{meta.mediaSimples!=null?BRL(meta.mediaSimples):'—'}</div>
+            <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:3}}>média dos dias × {meta.diasNoMes}, sem curva</div>
+          </div>
+        </div>
+        <div>
+          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{width:'100%',height:90,display:'block',overflow:'visible'}} role="img" aria-label="Faturamento acumulado do mês">
+            <line x1="0" x2={W} y1={y(meta.meta)} y2={y(meta.meta)} stroke="var(--status-success-fg)" strokeWidth="0.8" strokeDasharray="1.5 1.5" vectorEffect="non-scaling-stroke"/>
+            {linhaProj&&<path d={linhaProj} fill="none" stroke="var(--purple-500)" strokeOpacity=".55" strokeWidth="1.4" strokeDasharray="3 2" vectorEffect="non-scaling-stroke"/>}
+            <path d={pr} fill="none" stroke="var(--purple-500)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+          </svg>
+          <div style={{display:'flex',justifyContent:'space-between',marginTop:5}}>
+            {[1,8,15,22,n].map(d=><span key={d} className="tab" style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)'}}>dia {d}</span>)}
+          </div>
+          <div style={{display:'flex',gap:'var(--space-4)',marginTop:'var(--space-2)',flexWrap:'wrap'}}>
+            {[['var(--purple-500)','Realizado',false],['var(--purple-500)','Previsão',true],['var(--status-success-fg)','Meta',true]].map(([c,t,tr])=>(
+              <span key={t} style={{display:'inline-flex',alignItems:'center',gap:5,fontSize:'var(--text-2xs)',color:'var(--text-muted)'}}>
+                <span style={{width:14,height:0,borderTop:`2px ${tr?'dashed':'solid'} ${c}`}}/>{t}</span>))}
+          </div>
+        </div>
+        <div style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)',lineHeight:1.5}}>
+          A previsão usa o ritmo dos últimos dias deste mês, o peso de cada dia da semana nas suas últimas 8 semanas e a curva do mês ({meta.curva}{meta.mes?.endsWith('-12')?': dezembro forte até o dia 22 e mais fraco depois do Natal':''}).
+          {meta.diasSemDado>0&&` ${meta.diasSemDado} dia${meta.diasSemDado>1?'s':''} do mês sem dado no índice ficaram de fora.`}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,rotuloPeriodo,contasAtivas,toggleConta,onRefresh,onIrParaAnuncios,onIrParaPrejuizos,onIrParaSkus,onIrParaContas,somenteLeitura}){
   const m=dados?.metricas||{},ads=dados?.ads||{};
   const multiConta=(dados?.contasUsadas?.length||0)>1;
@@ -1398,6 +1504,11 @@ function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,r
             );
           })()}
         </Card>
+      )}
+
+      {/* Meta do mes: so o administrador, em periodos de mais de um dia */}
+      {!loading&&dados?.souAdmin&&!somenteLeitura&&!['hoje','ontem'].includes(periodo)&&!(periodo==='personalizado'&&intervalo?.from===intervalo?.to)&&(
+        <CardMeta meta={dados.metaMes} onSalvo={onRefresh}/>
       )}
 
       {/* KPIs */}
@@ -6637,7 +6748,39 @@ function ViewIA({dados,periodo,rotuloPeriodo,setPeriodo,intervalo,onIntervalo,co
 
 /* ══ NAVEGAÇÃO ══════════════════════════════════════════════ */
 // Itens marcados com soAdmin só aparecem para administradores
-const navVisivel=(admin)=>NAV.filter(it=>!it.soAdmin||admin);
+const navVisivel=(admin)=>NAV.filter(it=>!it.oculto&&(!it.soAdmin||admin));
+// Menus agrupados: um item abre a lista dos que estao dentro
+const GRUPOS={vendas:{icon:'shopping-cart',label:'Vendas',curto:'Vendas'},full:{icon:'warehouse',label:'Full',curto:'Full'},mais:{icon:'ellipsis',label:'Mais',curto:'Mais'}};
+function navEntradas(admin,comMais){
+  const out=[],idx={};
+  navVisivel(admin).forEach(it=>{
+    const g=it.grupo||(comMais&&it.mais?'mais':null);
+    if(!g){out.push(it);return;}
+    if(idx[g]==null){idx[g]=out.length;out.push({id:'grupo-'+g,grupo:g,...GRUPOS[g],filhos:[]});}
+    out[idx[g]].filhos.push(it);
+  });
+  return out.map(e=>e.filhos&&e.filhos.length===1?e.filhos[0]:e);
+}
+function NavGrupo({grupo,active,onSelect}){
+  const dentro=grupo.filhos.some(f=>f.id===active);
+  const [aberto,setAberto]=useState(dentro);
+  useEffect(()=>{if(dentro)setAberto(true);},[dentro]);
+  return (<div style={{display:'flex',flexDirection:'column',gap:2}}>
+    <button onClick={()=>setAberto(v=>!v)} aria-expanded={aberto}
+      style={{display:'flex',alignItems:'center',gap:11,width:'100%',height:'var(--control-h-lg)',padding:'0 12px',borderRadius:'var(--radius-lg)',
+        border:'1px solid transparent',cursor:'pointer',textAlign:'left',background:'transparent',fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',
+        color:dentro?'#fff':'var(--on-dark-muted)'}}>
+      <Icon name={grupo.icon} size={18}/><span className="ell" style={{flex:1}}>{grupo.label}</span>
+      <Icon name={aberto?'chevron-up':'chevron-down'} size={15}/>
+    </button>
+    {aberto&&<div style={{display:'flex',flexDirection:'column',gap:2,paddingLeft:14}}>
+      {grupo.filhos.map(f=><NavItem key={f.id} item={f} active={active===f.id} onSelect={onSelect}/>)}
+    </div>}
+  </div>);
+}
+const NavLista=({admin,active,onSelect})=>navEntradas(admin,false).map(it=>it.filhos
+  ?<NavGrupo key={it.id} grupo={it} active={active} onSelect={onSelect}/>
+  :<NavItem key={it.id} item={it} active={active===it.id} onSelect={onSelect}/>);
 
 /* ══ MENTORADOS (só admin) ══════════════════════════════════
    Lista quem tem conta conectada, abre a visão de cada um e
@@ -6825,21 +6968,21 @@ function ViewHub({perfil,mentoradoAtivo,onAbrir,onVoltarParaMim}){
 const NAV=[
   {id:'dashboard',icon:'layout-dashboard',label:'Visão geral',curto:'Início'},
   {id:'dia',soAdmin:true,icon:'calendar-days',label:'Dia a dia',curto:'Dia'},
-  {id:'pedidos',icon:'shopping-cart',label:'Pedidos',curto:'Pedidos'},
-  {id:'skus',icon:'boxes',label:'Por produto',curto:'Produtos'},
-  {id:'anuncios',icon:'package',label:'Anúncios',curto:'Anúncios'},
+  {id:'pedidos',icon:'shopping-cart',label:'Pedidos',curto:'Pedidos',grupo:'vendas'},
+  {id:'skus',icon:'boxes',label:'Por produto',curto:'Produtos',grupo:'vendas'},
+  {id:'anuncios',icon:'package',label:'Anúncios',curto:'Anúncios',grupo:'vendas'},
   {id:'curva',soAdmin:true,icon:'git-compare',label:'Curva ABC',curto:'ABC'},
-  {id:'full',icon:'warehouse',label:'Estoque Full',curto:'Full'},
-  {id:'coletas',soAdmin:true,icon:'calendar-clock',label:'Coletas Full',curto:'Coletas'},
-  {id:'reposicao',soAdmin:true,icon:'shopping-cart',label:'Reposição',curto:'Repor'},
-  {id:'trafego',soAdmin:true,icon:'mouse-pointer-click',label:'Tráfego',curto:'Tráfego'},
-  {id:'concorrentes',soAdmin:true,icon:'crosshair',label:'Concorrentes',curto:'Rivais'},
-  {id:'consulta',icon:'terminal',label:'Consulta livre',curto:'Consulta',soAdmin:true},
+  {id:'full',icon:'warehouse',label:'Estoque Full',curto:'Full',grupo:'full'},
+  {id:'coletas',soAdmin:true,icon:'calendar-clock',label:'Coletas Full',curto:'Coletas',grupo:'full'},
+  {id:'reposicao',soAdmin:true,icon:'shopping-cart',label:'Reposição',curto:'Repor',grupo:'full'},
+  {id:'trafego',oculto:true,soAdmin:true,icon:'mouse-pointer-click',label:'Tráfego',curto:'Tráfego'},
+  {id:'concorrentes',oculto:true,soAdmin:true,icon:'crosshair',label:'Concorrentes',curto:'Rivais'},
+  {id:'consulta',oculto:true,icon:'terminal',label:'Consulta livre',curto:'Consulta',soAdmin:true},
   {id:'ia',icon:'sparkles',label:'Análise IA',curto:'IA',soAdmin:true},
-  {id:'hub',icon:'users',label:'Mentorados',curto:'Hub',soAdmin:true},
-  {id:'prep',icon:'warehouse',label:'PREP REAL ↗',curto:'Prep',soAdmin:true,link:'prep.html'},
-  {id:'meuprep',icon:'truck',label:'Meu Prep ↗',curto:'Meu prep',link:'cliente.html'},
-  {id:'contas',soAdmin:true,icon:'store',label:'Contas',curto:'Contas'},
+  {id:'hub',icon:'users',label:'Mentorados',curto:'Hub',soAdmin:true,mais:true},
+  {id:'prep',icon:'warehouse',label:'PREP REAL ↗',curto:'Prep',soAdmin:true,link:'prep.html',mais:true},
+  {id:'meuprep',icon:'truck',label:'Meu Prep ↗',curto:'Meu prep',link:'cliente.html',mais:true},
+  {id:'contas',soAdmin:true,icon:'store',label:'Contas',curto:'Contas',mais:true},
 ];
 /* Sidebar — casca escura, item ativo em laranja sólido */
 function Sidebar({active,onSelect,seller,onSair,admin}){
@@ -6850,7 +6993,7 @@ function Sidebar({active,onSelect,seller,onSair,admin}){
         <Logo height={29} inverse/>
       </div>
       <nav style={{flex:1,padding:'var(--space-3)',display:'flex',flexDirection:'column',gap:4,overflowY:'auto'}}>
-        {navVisivel(admin).map(it=><NavItem key={it.id} item={it} active={active===it.id} onSelect={onSelect}/>)}
+        <NavLista admin={admin} active={active} onSelect={onSelect}/>
       </nav>
       <div style={{padding:'var(--space-3)',borderTop:'1px solid var(--border-inverse)',display:'flex',alignItems:'center',gap:10,background:'rgba(255,255,255,.025)'}}>
         <span style={{width:36,height:36,borderRadius:'50%',background:'linear-gradient(135deg,var(--orange-500),var(--purple-500))',color:'#fff',display:'flex',
@@ -6882,24 +7025,35 @@ function NavItem({item,active,onSelect}){
     </button>
   );
 }
-/* Bottom nav — mesmas rotas do desktop, nada é escondido no mobile */
+/* Bottom nav — grupos abrem uma lista por cima da barra */
 function BottomNav({active,onSelect,admin}){
-  return (
+  const [aberto,setAberto]=useState(null);
+  const entradas=navEntradas(admin,true);
+  const grupoAberto=entradas.find(e=>e.id===aberto);
+  return (<>
+    {grupoAberto&&<div onClick={()=>setAberto(null)} style={{position:'fixed',inset:0,zIndex:39,background:'rgba(16,13,20,.35)'}}>
+      <div onClick={e=>e.stopPropagation()} style={{position:'fixed',left:8,right:8,bottom:'calc(var(--layout-bottomnav-h) + env(safe-area-inset-bottom) + 8px)',
+        background:'rgba(24,20,30,.98)',borderRadius:'var(--radius-xl)',padding:8,display:'flex',flexDirection:'column',gap:2,boxShadow:'0 18px 40px -12px rgba(0,0,0,.6)'}}>
+        <div style={{fontSize:'var(--text-2xs)',color:'var(--on-dark-muted)',padding:'4px 10px',fontWeight:'var(--weight-bold)',textTransform:'uppercase',letterSpacing:'.06em'}}>{grupoAberto.label}</div>
+        {grupoAberto.filhos.map(f=><NavItem key={f.id} item={f} active={active===f.id} onSelect={id=>{setAberto(null);onSelect(id);}}/>)}
+      </div>
+    </div>}
     <nav style={{position:'fixed',bottom:0,left:0,right:0,minHeight:'var(--layout-bottomnav-h)',background:'rgba(16,13,20,.96)',
       borderTop:'1px solid var(--border-inverse)',zIndex:40,display:'flex',alignItems:'stretch',backdropFilter:'blur(14px)',
       paddingBottom:'env(safe-area-inset-bottom)'}}>
-      {navVisivel(admin).map(it=>{
-        const on=active===it.id;
-        return <button key={it.id} onClick={()=>onSelect(it.id)} aria-current={on?'page':undefined}
+      {entradas.map(it=>{
+        const on=it.filhos?it.filhos.some(f=>f.id===active):active===it.id;
+        return <button key={it.id} onClick={()=>it.filhos?setAberto(a=>a===it.id?null:it.id):(setAberto(null),onSelect(it.id))} aria-current={on?'page':undefined}
+          aria-expanded={it.filhos?aberto===it.id:undefined}
           style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:4,background:'none',
             border:'none',cursor:'pointer',padding:'8px 4px',flex:1,minWidth:0,minHeight:'var(--tap-target-min)',
-            color:on?'var(--orange-400)':'var(--on-dark-muted)',transition:'color var(--duration-fast) var(--ease-standard)'}}>
+            color:on||aberto===it.id?'var(--orange-400)':'var(--on-dark-muted)',transition:'color var(--duration-fast) var(--ease-standard)'}}>
           <Icon name={it.icon} size={21}/>
           <span className="ell" style={{fontSize:'var(--text-2xs)',fontWeight:on?'var(--weight-bold)':'var(--weight-medium)',maxWidth:'100%'}}>{it.curto}</span>
         </button>;
       })}
     </nav>
-  );
+  </>);
 }
 /* Drawer mobile — abre a mesma navegação em tela cheia */
 function Drawer({open,onClose,active,onSelect,seller,onSair,admin}){
@@ -6931,7 +7085,7 @@ function Drawer({open,onClose,active,onSelect,seller,onSair,admin}){
             color:'var(--on-dark-muted)',display:'flex',padding:8}}><Icon name="x" size={18}/></button>
         </div>
         <nav style={{flex:1,padding:'var(--space-2) var(--space-3)',display:'flex',flexDirection:'column',gap:2}}>
-          {navVisivel(admin).map(it=><NavItem key={it.id} item={it} active={active===it.id} onSelect={id=>{onSelect(id);onClose();}}/>)}
+          <NavLista admin={admin} active={active} onSelect={id=>{onSelect(id);onClose();}}/>
         </nav>
         <div style={{padding:'var(--space-3)',borderTop:'1px solid var(--border-inverse)',display:'flex',alignItems:'center',gap:10}}>
           <span style={{width:32,height:32,borderRadius:'50%',background:'var(--purple-500)',color:'#fff',display:'flex',
