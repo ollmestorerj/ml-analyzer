@@ -1183,9 +1183,21 @@ function CardMeta({meta,onSalvo}){
         <Icon name="target" size={16}/> Definir a meta de faturamento de {nomeMes}
       </button>)}</Card>
   );
-  const pct=Math.min(100,meta.pctRealizado||0), ondeDeveria=meta.meta>0?Math.min(100,meta.metaAteHoje/meta.meta*100):0;
-  const adiantado=meta.realizado>=meta.metaAteHoje;
+  // Compara so dias fechados (hoje ainda esta pela metade); servidor antigo: cai no esperado ate hoje
+  const esperadoAteOntem=meta.metaAteOntem??meta.metaAteHoje, realAteOntem=meta.metaAteOntem!=null?meta.realizadoAteOntem:meta.realizado;
+  const pct=Math.min(100,meta.pctRealizado||0), ondeDeveria=meta.meta>0?Math.min(100,esperadoAteOntem/meta.meta*100):0;
+  const adiantado=realAteOntem>=esperadoAteOntem;
   const bate=meta.projecao!=null&&meta.projecao>=meta.meta;
+  const difOntem=realAteOntem-esperadoAteOntem;
+  // Uma frase so, juntando o que ja foi feito e para onde vai
+  const veredito=meta.projecao==null
+    ?`Até ontem: ${adiantado?'adiantado':'atrasado'} ${BRL(Math.abs(difOntem))} em relação ao ritmo da meta.`
+    :bate
+      ?(adiantado?`No caminho: até ontem você estava ${BRL(difOntem)} à frente do ritmo da meta e a previsão fecha acima dela.`
+                 :`Até ontem estava ${BRL(-difOntem)} atrás do ritmo da meta, mas os dias fortes que vêm pela frente devem compensar: a previsão fecha acima.`)
+      :(adiantado?`Atenção: até ontem estava à frente do ritmo da meta, mas o ritmo dos últimos dias caiu e a previsão fecha abaixo dela.`
+                 :`Abaixo da meta: até ontem estava ${BRL(-difOntem)} atrás do ritmo e, nesse passo, a previsão fecha abaixo.`);
+  const corVeredito=bate?'var(--status-success-fg)':'var(--status-danger-fg)';
   // Grafico acumulado: realizado, projecao e linha da meta
   const W=100,H=40, n=meta.diasNoMes;
   const topo=Math.max(meta.meta,meta.projecao||0,meta.realizado)*1.05||1;
@@ -1211,11 +1223,13 @@ function CardMeta({meta,onSalvo}){
           </div>
           <div style={{position:'relative',height:10,background:'var(--surface-sunken)',borderRadius:99,marginTop:8,overflow:'visible'}}>
             <div style={{width:`${pct}%`,height:'100%',background:'var(--purple-500)',borderRadius:99}}/>
-            <div title="Onde deveria estar hoje" style={{position:'absolute',left:`${ondeDeveria}%`,top:-3,width:2,height:16,background:'var(--text-strong)',borderRadius:2}}/>
+            <div title="Onde deveria estar até ontem" style={{position:'absolute',left:`${ondeDeveria}%`,top:-3,width:2,height:16,background:'var(--text-strong)',borderRadius:2}}/>
           </div>
-          <div style={{fontSize:'var(--text-xs)',color:adiantado?'var(--status-success-fg)':'var(--status-danger-fg)',marginTop:6,fontWeight:'var(--weight-semibold)'}}>
-            {adiantado?'Adiantado':'Atrasado'}: para o ritmo da meta, o esperado até hoje era {BRL(meta.metaAteHoje)} ({adiantado?'+':''}{BRL(meta.realizado-meta.metaAteHoje)}).
+          <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',fontSize:'var(--text-2xs)',color:'var(--text-subtle)',marginTop:5}}>
+            <span>Até ontem {BRL(meta.realizadoAteOntem)} · hoje até agora {BRL(meta.hoje)}</span>
+            <span>▏ esperado até ontem: {BRL(esperadoAteOntem)}</span>
           </div>
+          <div style={{fontSize:'var(--text-sm)',color:corVeredito,marginTop:10,fontWeight:'var(--weight-semibold)',lineHeight:1.45}}>{veredito}</div>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:'var(--space-4)'}}>
           <div>
