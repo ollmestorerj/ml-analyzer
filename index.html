@@ -1157,13 +1157,23 @@ function CardMeta({meta,onSalvo}){
     catch(e){window.alert('Não salvou: '+e.message);}
     finally{setSalvando(false);}
   }
+  const [focado,setFocado]=useState(false);
   const form=(
-    <div style={{display:'flex',gap:'var(--space-2)',alignItems:'center',flexWrap:'wrap'}}>
-      <span style={{fontSize:'var(--text-sm)',color:'var(--text-muted)'}}>Meta de faturamento de {nomeMes}: R$</span>
-      <input inputMode="decimal" value={valor} onChange={e=>setValor(e.target.value)} placeholder="150000" autoFocus
-        style={{height:36,width:140,padding:'0 10px',border:'1px solid var(--border-default)',borderRadius:'var(--radius-md)',fontSize:'var(--text-sm)'}}/>
-      <Btn size="sm" onClick={salvar} disabled={salvando}>{salvando?'Salvando…':'Salvar'}</Btn>
-      {meta&&<Btn size="sm" variant="neutral" onClick={()=>setEditando(false)}>Cancelar</Btn>}
+    <div style={{display:'flex',flexDirection:'column',gap:8}}>
+      <label htmlFor="meta-valor" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>Meta de faturamento de {nomeMes}</label>
+      <div style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
+        <div style={{display:'flex',alignItems:'center',height:42,width:200,padding:'0 12px',gap:6,background:'var(--surface-card)',
+          border:`1.5px solid ${focado?'var(--orange-500)':'var(--border-default)'}`,borderRadius:'var(--radius-md)',
+          boxShadow:focado?'0 0 0 3px rgba(234,88,12,.15)':'none',transition:'border-color .15s, box-shadow .15s'}}>
+          <span style={{fontSize:'var(--text-sm)',color:'var(--text-muted)',fontWeight:'var(--weight-semibold)'}}>R$</span>
+          <input id="meta-valor" inputMode="decimal" value={valor} onChange={e=>setValor(e.target.value)} placeholder="150.000" autoFocus
+            onFocus={()=>setFocado(true)} onBlur={()=>setFocado(false)} onKeyDown={e=>{if(e.key==='Enter')salvar();}}
+            style={{flex:1,minWidth:0,height:'100%',border:'none',outline:'none',background:'transparent',fontSize:'var(--text-md)',
+              fontWeight:'var(--weight-semibold)',color:'var(--text-strong)',fontVariantNumeric:'tabular-nums'}}/>
+        </div>
+        <Btn onClick={salvar} disabled={salvando}>{salvando?'Salvando…':'Salvar meta'}</Btn>
+        {meta&&<Btn variant="neutral" onClick={()=>setEditando(false)}>Cancelar</Btn>}
+      </div>
     </div>
   );
   if(!meta)return (
