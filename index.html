@@ -151,6 +151,32 @@ button:disabled{transform:none!important}
 .metric-value{font-size:30px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:8px 0 4px}
 .metric-caption{color:var(--text-muted);font-size:12px}
 .attention{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--border-default);flex-wrap:wrap}
+/* Layout novo da Visão geral */
+.faixa-roxa{border-radius:18px;padding:26px 30px;background:linear-gradient(120deg,#340157 0%,#4F0188 55%,#7B2ECC 100%);color:#fff;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.25fr);gap:24px;align-items:end}
+.faixa-nums{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:24px;align-items:end}
+.faixa-rot{font-size:11px;color:#CBA8EF;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.faixa-v{font-size:30px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px;color:#fff}
+.faixa-v1{font-size:44px}
+.faixa-cap{font-size:12px;color:#E5D3F7;margin-top:3px;line-height:1.4}
+.faixa-sinais{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#fff}
+.avisos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.avisos-grid:empty{display:none}
+.avisos-grid>section[aria-label="Pontos de atenção"]{display:contents}
+.avisos-grid .attention{border:1px solid var(--border-default);border-radius:14px;padding:12px 14px;background:var(--surface-card);margin:0}
+.sec-titulo{font-size:var(--text-lg);font-weight:var(--weight-bold);color:var(--text-strong);margin:4px 0 -4px}
+.kpi-regua{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi-regua>div{border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;min-width:0}
+.dash-c{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:var(--layout-grid-gap);align-items:stretch}
+.dash-c>div{display:flex;flex-direction:column;gap:var(--layout-grid-gap);min-width:0}
+.dash-c>div>section:last-child{flex:1}
+.dash-c>div>section:last-child>div:last-child{flex:1;display:flex;flex-direction:column}
+.dash-c-sem-meta{grid-template-columns:1fr}
+.dash-c-sem-meta>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.comp-pct{min-width:120px}
+.meta-topo{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px;align-items:center}
+@media(max-width:1100px){.faixa-roxa{grid-template-columns:1fr}.dash-c,.dash-c-sem-meta>div{grid-template-columns:1fr}}
+@media(max-width:760px){.faixa-roxa{padding:18px;border-radius:16px;gap:14px}.faixa-nums{grid-template-columns:1fr 1fr;gap:12px}.faixa-nums>div:first-child{grid-column:1/-1}.faixa-v{font-size:22px}.faixa-v1{font-size:34px}.faixa-sinais{font-size:12px}.avisos-grid{grid-template-columns:1fr}.kpi-regua{grid-template-columns:1fr 1fr}.meta-topo{grid-template-columns:1fr}.comp-pct{min-width:0}}
+
 .attention-copy{display:flex;align-items:center;gap:10px;font-size:13px;min-width:0}
 .toolbar{margin-bottom:16px}.toolbar .fld{height:40px;padding:0 12px}
 .filter-summary{font-size:12px;color:var(--text-muted);margin:0 0 16px}
@@ -1143,7 +1169,35 @@ function ListaCanceladas({lista,total,multiConta}){
 }
 
 const MESES_NOME=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-function CardMeta({meta,onSalvo}){
+/* Velocímetro da meta: escala até 120%, ponteiro no feito, traço preto na meta,
+   tracejado no esperado até ontem e bolinha verde onde a previsão chega */
+function Velocimetro({pct,esperado,previsao}){
+  const MAX=120,cx=100,cy=100,R=80;
+  const pt=(v,r=R)=>{const a=Math.PI*(1-Math.min(Math.max(Number(v)||0,0),MAX)/MAX);return [cx+r*Math.cos(a),cy-r*Math.sin(a)];};
+  const f=n=>n.toFixed(1);
+  const [x,y]=pt(pct),[mx,my]=pt(100),[nx,ny]=pt(pct,58),mi=pt(100,66),mo=pt(100,94);
+  const pv=previsao!=null?pt(previsao):null;
+  const e1=esperado!=null?pt(esperado,68):null,e2=esperado!=null?pt(esperado,92):null;
+  const pctTxt=(Number(pct)||0).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+  return (
+    <svg viewBox="-14 -6 228 126" role="img" aria-label={`Meta: ${pctTxt} feito${previsao!=null?`, previsão ${Math.round(previsao)}%`:''}`}
+      style={{width:'100%',maxWidth:250,display:'block',margin:'0 auto'}}>
+      <path d="M20,100 A80,80 0 0 1 180,100" fill="none" stroke="var(--purple-50)" strokeWidth="14" strokeLinecap="round"/>
+      <path d={`M${f(mx)},${f(my)} A80,80 0 0 1 180,100`} fill="none" stroke="var(--status-success-bg)" strokeWidth="14"/>
+      {(Number(pct)||0)>0&&<path d={`M20,100 A80,80 0 0 1 ${f(x)},${f(y)}`} fill="none" stroke="var(--purple-500)" strokeWidth="14" strokeLinecap="round"/>}
+      {[0,25,50,75,MAX].map(t=>{const a=pt(t,92),b=pt(t,97);return <line key={t} x1={f(a[0])} y1={f(a[1])} x2={f(b[0])} y2={f(b[1])} stroke="var(--border-strong)" strokeWidth="1.5"/>;})}
+      {e1&&<line x1={f(e1[0])} y1={f(e1[1])} x2={f(e2[0])} y2={f(e2[1])} stroke="var(--text-muted)" strokeWidth="1.5" strokeDasharray="2 2"><title>Onde deveria estar até ontem</title></line>}
+      <line x1={f(mi[0])} y1={f(mi[1])} x2={f(mo[0])} y2={f(mo[1])} stroke="var(--text-strong)" strokeWidth="2"/>
+      <text x={f(mo[0]+2)} y={f(mo[1]-5)} textAnchor="middle" fontSize="8" fontWeight="800" fill="var(--text-strong)">META</text>
+      {pv&&<circle cx={f(pv[0])} cy={f(pv[1])} r="6" fill="var(--status-success-fg)" stroke="#fff" strokeWidth="2.5"/>}
+      <line x1="100" y1="100" x2={f(nx)} y2={f(ny)} stroke="var(--text-strong)" strokeWidth="3.5" strokeLinecap="round"/>
+      <circle cx="100" cy="100" r="6" fill="var(--text-strong)"/>
+      <text x="100" y="80" textAnchor="middle" fontSize="20" fontWeight="800" fill="var(--text-strong)">{pctTxt}</text>
+      <text x="100" y="116" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="var(--text-muted)">feito{previsao!=null?` · ● previsão ${Math.round(previsao)}%`:''}</text>
+    </svg>
+  );
+}
+function CardMeta({meta,onSalvo,velocimetro=false,numero}){
   const hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,7);
   const nomeMes=MESES_NOME[Number((meta?.mes||hoje).slice(5,7))-1];
   const [editando,setEditando]=useState(false);
@@ -1211,11 +1265,20 @@ function CardMeta({meta,onSalvo}){
       <div style={{display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'var(--space-2)'}}>
           <div style={{display:'flex',alignItems:'center',gap:8}}><Icon name="target" size={16} color="var(--text-accent)"/>
-            <Overline>Meta de {nomeMes}</Overline></div>
+            <Overline>{numero?`${numero} / 05 · `:''}Meta de {nomeMes}</Overline></div>
           {!editando&&<button onClick={()=>{setValor(String(meta.meta));setEditando(true);}} style={{background:'none',border:'none',cursor:'pointer',color:'var(--text-muted)',fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)'}}>Mudar meta</button>}
         </div>
         {editando&&form}
         <div>
+          {velocimetro&&<div className="meta-topo" style={{marginBottom:8}}>
+            <Velocimetro pct={meta.pctRealizado||0} esperado={meta.meta>0?esperadoAteOntem/meta.meta*100:null}
+              previsao={meta.projecao!=null&&meta.meta>0?meta.projecao/meta.meta*100:null}/>
+            <div style={{display:'flex',flexDirection:'column',gap:6}}>
+              <div style={{fontSize:'var(--text-sm)',color:corVeredito,fontWeight:'var(--weight-semibold)',lineHeight:1.45}}>{veredito}</div>
+              <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>Feito <b className="tab" style={{color:'var(--text-strong)'}}>{BRL(meta.realizado)}</b> de {BRL(meta.meta)} · {(meta.pctRealizado||0).toLocaleString('pt-BR',{maximumFractionDigits:1})}%</div>
+            </div>
+          </div>}
+          {!velocimetro&&<>
           <div style={{display:'flex',alignItems:'baseline',gap:'var(--space-2)',flexWrap:'wrap'}}>
             <span className="tab" style={{fontSize:'var(--text-2xl)',fontWeight:'var(--weight-extrabold)',color:'var(--text-strong)'}}>{BRL(meta.realizado)}</span>
             <span style={{fontSize:'var(--text-sm)',color:'var(--text-muted)'}}>de {BRL(meta.meta)}</span>
@@ -1225,11 +1288,12 @@ function CardMeta({meta,onSalvo}){
             <div style={{width:`${pct}%`,height:'100%',background:'var(--purple-500)',borderRadius:99}}/>
             <div title="Onde deveria estar até ontem" style={{position:'absolute',left:`${ondeDeveria}%`,top:-3,width:2,height:16,background:'var(--text-strong)',borderRadius:2}}/>
           </div>
+          </>}
           <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',fontSize:'var(--text-2xs)',color:'var(--text-subtle)',marginTop:5}}>
             <span>Até ontem {BRL(meta.realizadoAteOntem)} · hoje até agora {BRL(meta.hoje)}</span>
             <span>▏ esperado até ontem: {BRL(esperadoAteOntem)}</span>
           </div>
-          <div style={{fontSize:'var(--text-sm)',color:corVeredito,marginTop:10,fontWeight:'var(--weight-semibold)',lineHeight:1.45}}>{veredito}</div>
+          {!velocimetro&&<div style={{fontSize:'var(--text-sm)',color:corVeredito,marginTop:10,fontWeight:'var(--weight-semibold)',lineHeight:1.45}}>{veredito}</div>}
         </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:'var(--space-4)'}}>
           <div>
@@ -1272,7 +1336,510 @@ function CardMeta({meta,onSalvo}){
   );
 }
 
-function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,rotuloPeriodo,contasAtivas,toggleConta,onRefresh,onIrParaAnuncios,onIrParaPrejuizos,onIrParaSkus,onIrParaContas,somenteLeitura}){
+/* ══ LAYOUT NOVO — Visão geral em cartões ═══════════════════
+   Mesmo conteúdo da Visão geral clássica, outro arranjo: faixa roxa com o
+   resultado e os sinais, avisos em grade e os 5 cartões encaixados. */
+function CabS({n,titulo,frase,pill,tom='success',acao}){
+  const c={success:['var(--status-success-bg)','var(--status-success-fg)'],warning:['var(--status-warning-bg)','var(--status-warning-fg)'],
+    danger:['var(--status-danger-bg)','var(--status-danger-fg)'],neutral:['var(--status-neutral-bg)','var(--text-muted)']}[tom]||[];
+  return (<div style={{display:'flex',flexDirection:'column',gap:8}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+      <span className="mono" style={{fontSize:10,fontWeight:700,letterSpacing:'.08em',textTransform:'uppercase',color:'var(--purple-400)'}}>{n?`${n} / 05 · `:''}{titulo}</span>
+      <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+        {pill&&<span style={{fontSize:11,fontWeight:700,padding:'4px 9px',borderRadius:99,background:c[0],color:c[1],whiteSpace:'nowrap'}}>● {pill}</span>}
+        {acao}
+      </div>
+    </div>
+    {frase&&<p style={{margin:0,fontSize:'var(--text-lg)',fontWeight:'var(--weight-extrabold)',lineHeight:1.3,color:'var(--text-strong)'}}>{frase}</p>}
+  </div>);
+}
+function FaixaResultado({itens,sinais,loading}){
+  return (<section className="faixa-roxa" aria-label="Resultado do período" aria-busy={loading}>
+    <div className="faixa-nums">
+      {itens.map(([label,value,caption,neg],i)=>(<div key={label} style={{minWidth:0}}>
+        <div className="faixa-rot">{label}</div>
+        {loading?<div style={{margin:'10px 0'}}><Skel h={34}/></div>
+          :<div className={i===0?'faixa-v faixa-v1':'faixa-v'} style={neg?{color:'#FCA5A5'}:undefined}>{value}</div>}
+        <div className="faixa-cap">{loading?'Carregando período…':caption}</div>
+      </div>))}
+    </div>
+    {!loading&&sinais.length>0&&<div className="faixa-sinais">
+      {sinais.map(s=><span key={s.n}><b style={{color:s.ok?'#34D399':'#FBBF24'}}>●</b> {s.n} · {s.t}</span>)}
+    </div>}
+  </section>);
+}
+const fmt1=v=>Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+function ViewDashboardNovo({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,rotuloPeriodo,contasAtivas,toggleConta,onRefresh,onIrParaAnuncios,onIrParaPrejuizos,onIrParaSkus,onIrParaContas,somenteLeitura,onTrocarLayout}){
+  const m=dados?.metricas||{},ads=dados?.ads||{};
+  const multiConta=(dados?.contasUsadas?.length||0)>1;
+  const negativos=(dados?.pedidos||[]).filter(p=>p.temCusto&&p.lucro<0).length;
+
+  // Descontar o investimento em ads do lucro — so quando o usuario pede
+  const [descontarAds,setDescontarAds]=useState(false);
+  const [modoProdutos,setModoProdutos]=useState('grade');
+  const invAds   = m.investimentoAds ?? ads?.investimento ?? 0;
+  const temAds   = invAds > 0;
+  const lucroExib  = descontarAds&&temAds ? (m.lucroComAds  ?? (m.lucro-invAds)) : m.lucro;
+  const margemExib = descontarAds&&temAds
+    ? (m.margemComAds ?? (m.fat>0?((m.lucro-invAds)/m.fat)*100:0))
+    : m.margem;
+  // Frases e sinais em português simples, tirados dos mesmos números
+  const rt=dados?.ritmo, varH=rt?.variacaoMesmaHora;
+  const refAnterior=dados?.comparativo?.dias>1?'o período anterior':'ontem';
+  const fraseRitmo=varH==null?null:`Vendendo ${fmt1(Math.abs(varH))}% ${varH>=0?'mais':'menos'} que ${refAnterior} nessa hora.`;
+  const pillRitmo=varH==null?null:`${varH>0?'+':''}${fmt1(varH)}% vs ${dados?.comparativo?.dias>1?'anterior':'ontem'}`;
+  const mm=dados?.metaMes;
+  const pctFrete=m.fat>0?(m.frete||0)/m.fat*100:null;
+  const sinais=[];
+  if(varH!=null)sinais.push({n:'Vendas',t:`${fmt1(Math.abs(varH))}% ${varH>=0?'acima':'abaixo'} de ${refAnterior} nessa hora`,ok:varH>=0});
+  if(m.fat>0)sinais.push({n:'Lucro',t:`margem de ${PCT(margemExib)}`,ok:(margemExib||0)>=10});
+  if(mm&&mm.meta>0&&mm.projecao!=null)sinais.push({n:'Meta',t:`previsão de ${Math.round(mm.projecao/mm.meta*100)}% da meta`,ok:mm.projecao>=mm.meta});
+  if(pctFrete!=null)sinais.push({n:'Custos',t:`frete levou ${PCT(pctFrete)} do faturamento`,ok:pctFrete<=15});
+  const itensFaixa=[
+    ['Faturamento',BRL(m.fat),`${NUM(m.pedidosDia)} pedidos · ${NUM(m.qtd)} unidades`+(m.canceladas>0?` · bruto como no ML ${BRL(m.fat+(m.valorCancelado||0))} (com ${NUM(m.canceladas)} ${m.canceladas===1?'cancelada':'canceladas'})`:'')],
+    ['Lucro',BRL(lucroExib),m.semCusto>0?'Parcial: existem vendas sem custo'
+      :descontarAds&&temAds?`Já descontado ${BRL(invAds)} de publicidade`
+      :'Após custos, tarifas, frete e impostos',lucroExib<0],
+    ['Margem',PCT(margemExib),descontarAds&&temAds?'Sobre o faturamento, com ads descontado':`Sobre o faturamento · ${rotuloPeriodo||''}`,lucroExib<0],
+  ];
+  const comp=[
+    {label:'Custos',valor:m.custos,viz:1},
+    {label:'Tarifas ML',valor:m.tarifas,viz:8},
+    {label:'Impostos',valor:m.impostos,viz:3},
+    {label:'Frete',valor:m.frete,viz:5},
+    ...(descontarAds&&temAds?[{label:'Publicidade',valor:invAds,viz:6}]:[]),
+    {label:'Lucro',valor:lucroExib,viz:4},
+  ].map(c=>({...c,pct:m.fat>0?(c.valor||0)/m.fat*100:0}));
+  const temMeta=!loading&&dados?.souAdmin&&!somenteLeitura;
+  const cardOperacao=loading
+    ? <Card><div style={{display:'flex',flexDirection:'column',gap:10}}><Skel w="40%" h={12}/><Skel h={60}/></div></Card>
+    : <Card>
+        <div style={{display:'flex',flexDirection:'column',gap:12}}>
+          <CabS n="01" titulo="Operação" frase={`${NUM(m.pedidosDia)} vendas, ticket de ${BRL(m.ticketMedio)}, ${m.canceladas>0?`${NUM(m.canceladas)} ${m.canceladas===1?'cancelada':'canceladas'}`:'nenhuma cancelada'}.`}/>
+          <div className="kpi-regua">
+            {[
+              {label:'Vendas',value:NUM(m.pedidosDia),caption:`${NUM(m.qtd)} unidades`},
+              {label:'Ticket médio',value:BRL(m.ticketMedio),caption:'por pedido'},
+              {label:'Lucro médio',value:BRL(m.pedidosDia>0?lucroExib/m.pedidosDia:0),caption:descontarAds&&temAds?'por pedido, com ads':'por pedido',
+                cor:(lucroExib||0)>=0?'var(--status-success-fg)':'var(--status-danger-fg)'},
+              {label:'Canceladas',value:NUM(m.canceladas),caption:`${BRL(m.valorCancelado)} não faturados`},
+            ].map(c=>(
+              <div key={c.label}>
+                <Overline>{c.label}</Overline>
+                <div className="tab" style={{fontSize:'var(--text-xl)',fontWeight:'var(--weight-extrabold)',color:c.cor||'var(--text-strong)',marginTop:3}}>{c.value}</div>
+                <div style={{fontSize:'var(--text-2xs)',color:'var(--text-muted)',marginTop:2}}>{c.caption}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Card>;
+  const cardComposicao=loading?null:(
+    <Card style={{flex:1}}>
+      <div style={{display:'flex',flexDirection:'column',gap:12,flex:1}}>
+        <CabS n="04" titulo="Composição do faturamento" tom="warning" pill={pctFrete!=null&&pctFrete>15?'frete alto':null}
+          frase={m.fat>0?`De cada R$ 100, ${BRL(lucroExib/m.fat*100)} ficam com você.`:null}/>
+        <span style={{fontSize:'var(--text-2xs)',color:'var(--text-muted)'}}>O que sai de {BRL(m.fat)}</span>
+        <div style={{display:'flex',height:10,borderRadius:5,overflow:'hidden',gap:2,background:'var(--viz-track)'}}>
+          {comp.map(c=><div key={c.label} style={{width:`${Math.max(0,Math.min(100,c.pct))}%`,background:`var(--viz-${c.viz})`}}/>)}
+        </div>
+        <div style={{display:'flex',flexDirection:'column',justifyContent:'space-between',flex:1}}>
+          {comp.map((c,j)=>(
+            <div key={c.label} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 0',borderTop:j?'1px solid var(--border-subtle)':'none'}}>
+              <span style={{width:8,height:8,borderRadius:2,background:`var(--viz-${c.viz})`,flexShrink:0}}/>
+              <span style={{flex:1,fontSize:'var(--text-sm)',color:'var(--text-body)'}}>{c.label}</span>
+              <span className="tab" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-bold)',color:`var(--viz-${c.viz})`}}>{BRL(c.valor)}</span>
+              <span className="tab comp-pct" style={{textAlign:'right',fontSize:'var(--text-2xs)',color:'var(--text-subtle)',whiteSpace:'nowrap'}}>{m.fat>0?`${PCT(c.pct)} do faturamento`:'—'}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Card>
+  );
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:'var(--layout-grid-gap)'}}>
+
+      {/* CABEÇALHO — faturamento, lucro e filtros */}
+      <div className="toolbar" style={{justifyContent:'space-between',marginBottom:0}}>
+        <PeriodFilter value={periodo} onChange={setPeriodo} intervalo={intervalo} onIntervalo={onIntervalo}/>
+        <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><ContaFilter contas={dados?.contas} ativas={contasAtivas} onToggle={toggleConta}/>{onTrocarLayout&&<Btn variant="ghost" size="sm" icon="layout-dashboard" onClick={onTrocarLayout}>Layout antigo</Btn>}</div>
+      </div>
+      <FaixaResultado itens={itensFaixa} sinais={sinais} loading={loading}/>
+
+      <div className="avisos-grid">
+      {/* Alternar desconto do investimento em publicidade */}
+      {!loading&&temAds&&(
+        <div className="attention" style={{borderBottom:'1px solid var(--border-default)'}}>
+          <div className="attention-copy">
+            <Icon name="megaphone" color={descontarAds?'var(--purple-500)':'var(--text-muted)'}/>
+            <span>
+              <strong>{descontarAds?'Publicidade descontada do lucro':'Publicidade fora do cálculo'}</strong><br/>
+              {descontarAds
+                ? <>O lucro acima já desconta {BRL(invAds)} investidos no período.</>
+                : <>Você investiu {BRL(invAds)} em ads. O lucro acima não considera esse gasto.</>}
+            </span>
+          </div>
+          <Btn variant={descontarAds?'secondary':'neutral'} size="sm"
+            icon={descontarAds?'rotate-ccw':'minus-circle'}
+            onClick={()=>setDescontarAds(v=>!v)}>
+            {descontarAds?'Mostrar sem descontar':'Descontar publicidade'}
+          </Btn>
+        </div>
+      )}
+      {!loading&&(m.semCusto>0||negativos>0)&&<section aria-label="Pontos de atenção">
+        {m.semCusto>0&&<div className="attention"><div className="attention-copy"><Icon name="triangle-alert" color="var(--status-warning-fg)"/><span><strong>{NUM(m.semCusto)} vendas sem custo</strong><br/>O resultado está incompleto.</span></div><Btn variant="neutral" size="sm" icon="pencil" onClick={onIrParaAnuncios}>Revisar custos</Btn></div>}
+        {negativos>0&&<div className="attention"><div className="attention-copy"><Icon name="trending-down" color="var(--status-danger-fg)"/><span><strong>{NUM(negativos)} pedidos com prejuízo</strong><br/>Confira os custos e as tarifas dessas vendas.</span></div><Btn variant="neutral" size="sm" icon="arrow-right" onClick={onIrParaPrejuizos}>Ver pedidos</Btn></div>}
+      </section>}
+      {/* Diagnóstico — aparece quando nao veio pedido ou alguma conta falhou */}
+      {!loading&&onIrParaContas&&dados&&((dados.falhas?.length>0)||(m.pedidosDia===0&&dados.debug?.length>0))&&(
+        <Card style={{gridColumn:'1/-1'}} icon="stethoscope" title="Por que não veio nada?"
+          subtitle="Trilha do que o servidor conseguiu buscar em cada conta">
+
+          {dados.falhas?.length>0&&(
+            <div style={{marginBottom:'var(--space-4)'}}>
+              <Note tone="danger" icon="alert-octagon">
+                {dados.falhas.map((f,i)=>(
+                  <div key={i} style={{marginBottom:i<dados.falhas.length-1?6:0}}>
+                    <strong>{f.conta}</strong>: {f.erro}
+                  </div>
+                ))}
+              </Note>
+            </div>
+          )}
+
+          {dados.debug?.map((d,i)=>(
+            <div key={i} style={{borderTop:i?'1px solid var(--border-subtle)':'none',paddingTop:i?'var(--space-3)':0,
+              marginTop:i?'var(--space-3)':0}}>
+              <div style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)',
+                marginBottom:'var(--space-2)',display:'flex',alignItems:'center',gap:6}}>
+                <Icon name="store" size={14} color="var(--status-brand-solid)"/>{d.conta}
+                <span className="mono" style={{fontSize:'var(--text-2xs)',color:'var(--text-muted)',fontWeight:'var(--weight-regular)'}}>{d.periodo}</span>
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(110px,1fr))',gap:'var(--space-3)'}}>
+                {[
+                  ['Anúncios',d.anunciosEncontrados],
+                  ['Pedidos brutos',d.pedidosBrutos],
+                  ['Detalhes obtidos',d.detalhesObtidos],
+                  ['Vindos do cache',d.doCache],
+                  ['Válidos',d.validos],
+                  ['Cancelados',d.cancelados],
+                ].map(([lbl,val])=>(
+                  <div key={lbl}>
+                    <Overline>{lbl}</Overline>
+                    <div className="tab" style={{fontSize:'var(--text-lg)',fontWeight:'var(--weight-extrabold)',
+                      color:val===0?'var(--status-danger-fg)':'var(--text-strong)',marginTop:2}}>{NUM(val)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          <div style={{marginTop:'var(--space-4)'}}>
+            <Note icon="info">
+              Se <strong>Pedidos brutos</strong> vier zero, o Mercado Livre não devolveu vendas nesse período.
+              Se vier número mas <strong>Válidos</strong> for zero, o problema está no processamento — me mande este print.
+            </Note>
+          </div>
+        </Card>
+      )}
+
+      {/* Índice ainda não cobre este período */}
+      {!loading&&onIrParaContas&&(dados?.origem==='aovivo'||dados?.origem==='misto')&&(()=>{
+        const cob=dados.indice?.cobertura?.filter(c=>c.de)||[];
+        const temAlgo=cob.length>0;
+        return (
+          <div className="attention">
+            <div className="attention-copy">
+              <Icon name="zap" color="var(--status-warning-fg)"/>
+              <span>
+                {temAlgo?(
+                  <>
+                    <strong>O índice ainda não cobre este período</strong><br/>
+                    Indexado até agora: {cob.map(c=>`${c.conta} (${fmtData(c.de)} – ${fmtData(c.ate)})`).join(', ')}.
+                    {dados.origem==='misto'?` Só ${(dados.contasAoVivo||[]).join(', ')} foi buscada no Mercado Livre.`:' Esta consulta foi buscar no Mercado Livre, por isso demorou.'}
+                    {' '}O sistema completa o índice sozinho a cada 15 minutos.
+                  </>
+                ):(
+                  <>
+                    <strong>As consultas estão indo ao Mercado Livre a cada clique</strong><br/>
+                    É isso que deixa o carregamento lento. Monte o índice uma vez e os períodos passam a abrir na hora.
+                  </>
+                )}
+              </span>
+            </div>
+            {onIrParaContas&&<Btn variant="neutral" size="sm" icon="zap" onClick={onIrParaContas}>
+              {temAlgo?'Ampliar índice':'Montar índice'}
+            </Btn>}
+          </div>
+        );
+      })()}
+
+      </div>
+
+      <h2 className="sec-titulo">Seu dia em 5 cartões</h2>
+      {cardOperacao}
+      {!loading&&m.canceladas>0&&<ListaCanceladas lista={dados?.canceladasLista||[]} total={m.canceladas} multiConta={multiConta}/>}
+      <div className={temMeta?'dash-c':'dash-c dash-c-sem-meta'}>
+        <div>
+      {/* RITMO — acumulado até agora contra o mesmo horário do dia anterior */}
+      {!loading&&dados?.ritmo&&(
+        <Card pad={false}>
+          <div style={{padding:'var(--layout-card-pad) var(--layout-card-pad) 0'}}>
+            <CabS n="02" titulo="Ritmo do dia" frase={fraseRitmo} pill={pillRitmo} tom={(dados.ritmo.variacaoMesmaHora??0)>=0?'success':'danger'}/>
+          </div>
+          <div style={{padding:'var(--space-4) var(--layout-card-pad)',display:'flex',
+            alignItems:'flex-start',justifyContent:'space-between',gap:'var(--space-4)',flexWrap:'wrap'}}>
+
+            <div style={{display:'flex',gap:'var(--space-6)',flexWrap:'wrap',flex:1}}>
+              <div>
+                <Overline>
+                  {dados.ritmo.emAndamento
+                    ? `Até ${String(dados.ritmo.horaCorte).padStart(2,'0')}h`
+                    : 'No período'}
+                </Overline>
+                <div className="tab" style={{fontSize:'var(--text-2xl)',fontWeight:'var(--weight-extrabold)',
+                  color:'var(--text-strong)',marginTop:2}}>{BRL(dados.ritmo.ateAgora?.faturamento)}</div>
+                <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:3}}>
+                  {NUM(dados.ritmo.ateAgora?.pedidos)} pedidos
+                </div>
+              </div>
+
+              <div>
+                <Overline>
+                  {dados.ritmo.emAndamento
+                    ? (dados.comparativo?.dias>1
+                        ? `Anterior até ${String(dados.ritmo.horaCorte).padStart(2,'0')}h`
+                        : 'Ontem nesta hora')
+                    : 'Período anterior'}
+                </Overline>
+                <div style={{display:'flex',alignItems:'baseline',gap:'var(--space-2)',marginTop:2}}>
+                  <span className="tab" style={{fontSize:'var(--text-xl)',fontWeight:'var(--weight-bold)',
+                    color:'var(--text-muted)'}}>{BRL(dados.ritmo.anteriorMesmaHora?.faturamento)}</span>
+                  {dados.ritmo.variacaoMesmaHora!=null&&(
+                    <span className="tab" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-bold)',
+                      color:dados.ritmo.variacaoMesmaHora>=0?'var(--status-success-fg)':'var(--status-danger-fg)'}}>
+                      {dados.ritmo.variacaoMesmaHora>0?'+':''}{dados.ritmo.variacaoMesmaHora.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+                <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:3}}>
+                  {NUM(dados.ritmo.anteriorMesmaHora?.pedidos)} pedidos
+                </div>
+              </div>
+
+              {dados.ritmo.emAndamento&&(
+                <>
+                  <div>
+                    <Overline>{dados.comparativo?.dias>1?'Anterior completo':'Ontem no dia todo'}</Overline>
+                    <div className="tab" style={{fontSize:'var(--text-xl)',fontWeight:'var(--weight-bold)',
+                      color:'var(--text-muted)',marginTop:2}}>{BRL(dados.ritmo.anteriorDiaTodo?.faturamento)}</div>
+                  </div>
+
+                  {dados.ritmo.projecaoFaturamento!=null&&(
+                    <div>
+                      <Overline>Projeção de fechamento</Overline>
+                      <div style={{display:'flex',alignItems:'baseline',gap:'var(--space-2)',marginTop:2}}>
+                        <span className="tab" style={{fontSize:'var(--text-xl)',fontWeight:'var(--weight-bold)',
+                          color:'var(--purple-500)'}}>{BRL(dados.ritmo.projecaoFaturamento)}</span>
+                        {dados.ritmo.variacaoProjetada!=null&&(
+                          <span className="tab" style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)',
+                            color:dados.ritmo.variacaoProjetada>=0?'var(--status-success-fg)':'var(--status-danger-fg)'}}>
+                            {dados.ritmo.variacaoProjetada>0?'+':''}{dados.ritmo.variacaoProjetada.toFixed(0)}%
+                          </span>
+                        )}
+                      </div>
+                      <div style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)',marginTop:3}}>
+                        {dados.comparativo?.dias>1?'se seguir o mesmo ritmo':'se seguir o padrão de ontem'}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Curva acumulada */}
+          {dados.ritmo.serie?.length>0&&(()=>{
+            const serie=dados.ritmo.serie;
+            const max=Math.max(...serie.map(p=>Math.max(p.atual||0,p.anterior||0)),1);
+            const W=100,H=34;
+            const caminho=(campo)=>serie
+              .filter(p=>p[campo]!=null)
+              .map((p,i)=>`${i?'L':'M'}${(p.hora/23*W).toFixed(2)},${(H-(p[campo]/max)*H).toFixed(2)}`)
+              .join(' ');
+            return (
+              <div style={{padding:'0 var(--layout-card-pad) var(--space-4)'}}>
+                <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none"
+                  style={{width:'100%',height:120,display:'block',overflow:'visible'}}
+                  role="img" aria-label="Faturamento acumulado por hora">
+                  <path d={caminho('anterior')} fill="none" stroke="var(--border-strong)"
+                    strokeWidth="0.7" strokeDasharray="2 1.6" vectorEffect="non-scaling-stroke"/>
+                  <path d={caminho('atual')} fill="none" stroke="var(--purple-500)"
+                    strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+                </svg>
+                <div style={{display:'flex',justifyContent:'space-between',marginTop:5}}>
+                  {[0,6,12,18,23].map(h=>(
+                    <span key={h} className="tab" style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)'}}>
+                      {String(h).padStart(2,'0')}h
+                    </span>
+                  ))}
+                </div>
+                <div style={{display:'flex',gap:'var(--space-4)',marginTop:'var(--space-2)'}}>
+                  <span style={{display:'inline-flex',alignItems:'center',gap:5,fontSize:'var(--text-2xs)',color:'var(--text-muted)'}}>
+                    <span style={{width:14,height:2,background:'var(--purple-500)',borderRadius:2}}/>
+                    {dados.ritmo.emAndamento?'Hoje':'Agora'}
+                  </span>
+                  <span style={{display:'inline-flex',alignItems:'center',gap:5,fontSize:'var(--text-2xs)',color:'var(--text-muted)'}}>
+                    <span style={{width:14,height:2,background:'var(--border-strong)',borderRadius:2}}/>
+                    Anterior
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+        </Card>
+      )}
+          {cardComposicao}
+        </div>
+        {temMeta&&<div><CardMeta meta={dados.metaMes} onSalvo={onRefresh} velocimetro numero="03"/></div>}
+      </div>
+      {/* ADS */}
+      {!loading&&<PainelAds ads={ads} dataRef={m.from} onSalvo={onRefresh} periodoLabel={rotuloPeriodo}/>}
+
+      <h2 className="sec-titulo">Detalhes do período</h2>
+      {/* RESULTADO POR PRODUTO */}
+      {!loading&&dados?.skus?.length>0&&(
+        <div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'var(--space-3)',
+            gap:'var(--space-3)',flexWrap:'wrap'}}>
+            <div style={{display:'flex',alignItems:'baseline',gap:'var(--space-2)',flexWrap:'wrap'}}>
+              <h2 style={{fontSize:'var(--text-lg)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)'}}>Produtos</h2>
+              <span style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>
+                {NUM(dados.skus.length)} {dados.skus.length===1?'vendido':'vendidos'} · {rotuloPeriodo}
+              </span>
+            </div>
+            <div style={{display:'flex',gap:4,alignItems:'center'}}>
+              {[['grade','grid-2x2','Cards'],['tabela','table','Tabela']].map(([id,ic,lbl])=>{
+                const on=modoProdutos===id;
+                return <button key={id} onClick={()=>setModoProdutos(id)} aria-pressed={on} title={lbl}
+                  style={{display:'inline-flex',alignItems:'center',gap:5,height:32,padding:'0 12px',
+                    borderRadius:'var(--radius-md)',cursor:'pointer',fontSize:'var(--text-xs)',
+                    fontWeight:'var(--weight-semibold)',transition:'var(--tr)',
+                    background:on?'var(--surface-active)':'transparent',
+                    border:`1px solid ${on?'var(--border-strong)':'transparent'}`,
+                    color:on?'var(--text-strong)':'var(--text-muted)'}}>
+                  <Icon name={ic} size={14}/>{lbl}
+                </button>;
+              })}
+            </div>
+          </div>
+
+          {modoProdutos==='grade'
+            ? <GradeSkus dados={dados} loading={loading} limite={12}
+                rotuloPeriodo={rotuloPeriodo} onVerTodos={onIrParaSkus}/>
+            : <>
+                <TabelaSkus dados={dados} loading={loading} onRefresh={onRefresh} compacta limite={10} somenteLeitura/>
+                <p style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:'var(--space-3)',lineHeight:1.6}}>
+                  A letra na última coluna é a curva ABC: <strong>A</strong> são os produtos que somam os primeiros 80% do
+                  faturamento, <strong>B</strong> os 15% seguintes, <strong>C</strong> o restante.
+                  Para editar custo e imposto, abra <strong>Por produto</strong>.
+                </p>
+              </>}
+        </div>
+      )}
+
+      {/* PEDIDOS */}
+      <div>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'var(--space-3)',gap:'var(--space-3)',flexWrap:'wrap'}}>
+          <h2 style={{fontSize:'var(--text-lg)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)'}}>Pedidos</h2>
+          <div style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}>
+            <Badge>{NUM(dados?.pedidos?.length||0)} no período</Badge>
+          </div>
+        </div>
+        <TabelaPedidos pedidos={dados?.pedidos} loading={loading} multiConta={multiConta} onRefresh={onRefresh} onIrParaAnuncios={onIrParaAnuncios} resetKey={`${periodo}-${contasAtivas.join(',')}`}/>
+      </div>
+
+      {/* COMPARATIVO — no fim, para quem quiser conferir os números */}
+      {!loading&&dados?.comparativo&&(
+        <Card icon="git-compare-arrows" title="Comparado com o período anterior"
+          subtitle={`${fmtData(dados.comparativo.from)} – ${fmtData(dados.comparativo.to)} · mesma duração`}>
+          <div className="data-scroll">
+            <div style={{minWidth:480}}>
+              <div style={{display:'grid',gridTemplateColumns:'minmax(110px,1.3fr) 1fr 1fr 84px',
+                gap:'var(--space-3)',padding:'0 0 var(--space-2)',borderBottom:'1px solid var(--border-default)'}}>
+                {['','Agora','Antes','Variação'].map((h,i)=><THead key={i} align={i?'right':'left'}>{h}</THead>)}
+              </div>
+              {(()=>{
+                const c=dados.comparativo;
+                const linha=(rotulo,agora,antes,inverso,moeda)=>{
+                  const ok=Number.isFinite(agora)&&Number.isFinite(antes)&&antes!==0;
+                  const v=ok?((agora-antes)/Math.abs(antes))*100:null;
+                  return {rotulo,agora,antes,v,bom:v==null?null:(inverso?v<0:v>0),moeda};
+                };
+                const linhas=[
+                  linha('Faturamento',m.fat,c.fat,false,true),
+                  linha('Pedidos',m.pedidosDia,c.pedidos,false,false),
+                  linha('Unidades',m.qtd,c.qtd,false,false),
+                  linha('Ticket médio',m.ticketMedio,c.ticketMedio,false,true),
+                  linha('Custo dos produtos',m.custos,c.custos,true,true),
+                  linha('Tarifas ML',m.tarifas,c.tarifas,true,true),
+                  linha('Frete',m.frete,c.frete,true,true),
+                  linha('Impostos',m.impostos,c.impostos,true,true),
+                ];
+                return (
+                  <>
+                    {linhas.map(l=>(
+                      <div key={l.rotulo} style={{display:'grid',gridTemplateColumns:'minmax(110px,1.3fr) 1fr 1fr 84px',
+                        gap:'var(--space-3)',padding:'9px 0',borderBottom:'1px solid var(--border-subtle)',alignItems:'center'}}>
+                        <span style={{fontSize:'var(--text-xs)',color:'var(--text-body)'}}>{l.rotulo}</span>
+                        <span className="tab" style={{textAlign:'right',fontSize:'var(--text-xs)',
+                          fontWeight:'var(--weight-bold)',color:'var(--text-strong)'}}>
+                          {l.moeda?BRL(l.agora):NUM(l.agora)}
+                        </span>
+                        <span className="tab" style={{textAlign:'right',fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>
+                          {l.moeda?BRL(l.antes):NUM(l.antes)}
+                        </span>
+                        <span className="tab" style={{textAlign:'right',fontSize:'var(--text-2xs)',
+                          fontWeight:'var(--weight-bold)',
+                          color:l.v==null?'var(--text-subtle)':l.bom?'var(--status-success-fg)':'var(--status-danger-fg)'}}>
+                          {l.v==null?'—':`${l.v>0?'+':''}${l.v.toFixed(1)}%`}
+                        </span>
+                      </div>
+                    ))}
+                    <div style={{display:'grid',gridTemplateColumns:'minmax(110px,1.3fr) 1fr 1fr 84px',
+                      gap:'var(--space-3)',padding:'11px 0 0',alignItems:'center'}}>
+                      <span style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)'}}>Lucro</span>
+                      <span className="tab" style={{textAlign:'right',fontSize:'var(--text-sm)',
+                        fontWeight:'var(--weight-extrabold)',
+                        color:(m.lucro||0)>=0?'var(--status-success-fg)':'var(--status-danger-fg)'}}>{BRL(m.lucro)}</span>
+                      <span className="tab" style={{textAlign:'right',fontSize:'var(--text-xs)',
+                        color:c.lucroConfiavel===false?'var(--text-disabled)':'var(--text-muted)'}}>
+                        {c.lucroConfiavel===false?'—':BRL(c.lucro)}
+                      </span>
+                      <span className="tab" style={{textAlign:'right',fontSize:'var(--text-2xs)',
+                        fontWeight:'var(--weight-bold)',
+                        color:c.varLucro==null?'var(--text-subtle)':c.varLucro>=0?'var(--status-success-fg)':'var(--status-danger-fg)'}}>
+                        {c.varLucro==null?'—':`${c.varLucro>0?'+':''}${c.varLucro.toFixed(1)}%`}
+                      </span>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+          {dados.comparativo.lucroConfiavel===false&&(
+            <div style={{marginTop:'var(--space-3)'}}>
+              <Note tone="warning" icon="triangle-alert">
+                {dados.comparativo.motivoLucro||'O lucro não é comparável entre os dois períodos.'}
+              </Note>
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,rotuloPeriodo,contasAtivas,toggleConta,onRefresh,onIrParaAnuncios,onIrParaPrejuizos,onIrParaSkus,onIrParaContas,somenteLeitura,onTrocarLayout}){
   const m=dados?.metricas||{},ads=dados?.ads||{};
   const multiConta=(dados?.contasUsadas?.length||0)>1;
   const negativos=(dados?.pedidos||[]).filter(p=>p.temCusto&&p.lucro<0).length;
@@ -1291,7 +1858,7 @@ function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,r
       {/* CABEÇALHO — faturamento, lucro e filtros */}
       <div className="toolbar" style={{justifyContent:'space-between',marginBottom:0}}>
         <PeriodFilter value={periodo} onChange={setPeriodo} intervalo={intervalo} onIntervalo={onIntervalo}/>
-        <ContaFilter contas={dados?.contas} ativas={contasAtivas} onToggle={toggleConta}/>
+        <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><ContaFilter contas={dados?.contas} ativas={contasAtivas} onToggle={toggleConta}/>{onTrocarLayout&&<Btn variant="ghost" size="sm" icon="sparkles" onClick={onTrocarLayout}>Layout novo</Btn>}</div>
       </div>
       <section className="dashboard-overview" aria-label="Resultado do período" aria-busy={loading}>
         {[
@@ -7140,6 +7707,9 @@ function AppLogado({user,erroConexao}){
   const [drawer,setDrawer]=useState(false);
   const [dirty,setDirty]=useState(false);
   const [filtroPedidos,setFiltroPedidos]=useState('todos');
+  // Layout da Visão geral: novo (cartões) por padrão, com volta para o clássico
+  const [layoutNovo,setLayoutNovo]=useState(()=>{try{return localStorage.getItem('mlLayoutNovo')!=='0';}catch{return true;}});
+  const trocarLayout=()=>setLayoutNovo(v=>{const n=!v;try{localStorage.setItem('mlLayoutNovo',n?'1':'0');}catch{}return n;});
   const [filtroCustos,setFiltroCustos]=useState(false);
   const requestId=useRef(0);
   const descartarSeNecessario=()=>!dirty||window.confirm('Há alterações não salvas. Deseja descartá-las?');
@@ -7286,7 +7856,7 @@ function AppLogado({user,erroConexao}){
             {err&&<div style={{marginTop:8}}><Btn variant="neutral" icon="refresh-cw" disabled={loading} onClick={carregar}>Tentar novamente</Btn></div>}
           </div>}
           {!dados&&!loading&&err?null:<>
-          {view==='dashboard'&&<ViewDashboard dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} onRefresh={carregar} onIrParaAnuncios={revisarCustos} onIrParaPrejuizos={revisarPrejuizos} onIrParaSkus={()=>navegar('skus')} onIrParaContas={perfil?.admin?()=>navegar('contas'):null} somenteLeitura={Boolean(mentorado)}/>}
+          {view==='dashboard'&&(layoutNovo?<ViewDashboardNovo dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} onRefresh={carregar} onIrParaAnuncios={revisarCustos} onIrParaPrejuizos={revisarPrejuizos} onIrParaSkus={()=>navegar('skus')} onIrParaContas={perfil?.admin?()=>navegar('contas'):null} somenteLeitura={Boolean(mentorado)} onTrocarLayout={trocarLayout}/>:<ViewDashboard dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} onRefresh={carregar} onIrParaAnuncios={revisarCustos} onIrParaPrejuizos={revisarPrejuizos} onIrParaSkus={()=>navegar('skus')} onIrParaContas={perfil?.admin?()=>navegar('contas'):null} somenteLeitura={Boolean(mentorado)} onTrocarLayout={trocarLayout}/>)}
           {view==='dia'&&perfil?.admin&&<ViewDiaADia comoUid={mentorado?.uid||null} contasAtivas={contasAtivas}/>}
           {view==='pedidos'&&(
             <div>
