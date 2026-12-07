@@ -193,7 +193,7 @@ button:disabled{transform:none!important}
 .save-bar{left:var(--layout-sidebar-w)!important;background:var(--neutral-900)!important;backdrop-filter:none!important}
 .mobile-label{display:none}
 .so-mobile{display:none}
-.nav-shell{height:100dvh;min-height:0!important;background:var(--neutral-900)!important;box-shadow:none!important}
+.nav-shell{height:100dvh;min-height:0!important;background:#FFFFFF!important;box-shadow:none!important}
 .app-topbar{background:#fff!important;backdrop-filter:none!important;box-shadow:none!important}
 .auth-page{background:var(--surface-page)!important}.auth-panel{background:#fff!important;border-color:var(--border-default)!important;box-shadow:var(--shadow-sm)!important;backdrop-filter:none!important}
 .auth-page label,.auth-page p,.auth-page .auth-caption{color:var(--text-muted)!important}
@@ -7375,7 +7375,7 @@ function NavGrupo({grupo,active,onSelect}){
     <button onClick={()=>setAberto(v=>!v)} aria-expanded={aberto}
       style={{display:'flex',alignItems:'center',gap:11,width:'100%',height:'var(--control-h-lg)',padding:'0 12px',borderRadius:'var(--radius-lg)',
         border:'1px solid transparent',cursor:'pointer',textAlign:'left',background:'transparent',fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',
-        color:dentro?'#fff':'var(--on-dark-muted)'}}>
+        color:dentro?'var(--purple-500)':'var(--text-body)'}}>
       <Icon name={grupo.icon} size={18}/><span className="ell" style={{flex:1}}>{grupo.label}</span>
       <Icon name={aberto?'chevron-up':'chevron-down'} size={15}/>
     </button>
@@ -7594,24 +7594,24 @@ const NAV=[
 function Sidebar({active,onSelect,seller,onSair,admin}){
   return (
     <aside className="nav-shell" style={{width:'var(--layout-sidebar-w)',display:'flex',
-      flexDirection:'column',position:'fixed',top:0,left:0,zIndex:30,borderRight:'1px solid rgba(255,255,255,.08)',boxShadow:'18px 0 42px -38px rgba(0,0,0,.9)'}}>
+      flexDirection:'column',position:'fixed',top:0,left:0,zIndex:30,borderRight:'1px solid var(--border-default)',boxShadow:'none'}}>
       <div style={{padding:'var(--space-3) var(--space-3) var(--space-2)',flexShrink:0}}>
-        <div style={{background:'#FFFFFF',borderRadius:14,padding:'14px 16px',display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 1px 2px rgba(0,0,0,.25)'}}>
+        <div style={{padding:'14px 10px 10px',display:'flex',alignItems:'center'}}>
           <Logo height={21}/>
         </div>
       </div>
       <nav style={{flex:1,padding:'var(--space-3)',display:'flex',flexDirection:'column',gap:4,overflowY:'auto'}}>
         <NavLista admin={admin} active={active} onSelect={onSelect}/>
       </nav>
-      <div style={{display:'flex',alignItems:'center',gap:6,padding:'0 var(--space-5) var(--space-3)',fontSize:10,color:'var(--on-dark-muted)'}}>uma ferramenta <b style={{color:'#fff',fontWeight:'var(--weight-bold)'}}>realecom</b></div>
-      <div style={{padding:'var(--space-3)',borderTop:'1px solid var(--border-inverse)',display:'flex',alignItems:'center',gap:10,background:'rgba(255,255,255,.025)'}}>
+      <div style={{display:'flex',alignItems:'center',gap:6,padding:'0 var(--space-5) var(--space-3)',fontSize:10,color:'var(--text-subtle)'}}>uma ferramenta <b style={{color:'var(--purple-500)',fontWeight:'var(--weight-bold)'}}>realecom</b></div>
+      <div style={{padding:'var(--space-3)',borderTop:'1px solid var(--border-default)',display:'flex',alignItems:'center',gap:10,background:'var(--surface-sunken)'}}>
         <span style={{width:36,height:36,borderRadius:'50%',background:'linear-gradient(135deg,var(--orange-500),var(--purple-500))',color:'#fff',display:'flex',
           alignItems:'center',justifyContent:'center',flexShrink:0,fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)'}}>
           {(seller?.nickname||'·').slice(0,2).toUpperCase()}
         </span>
         <div style={{flex:1,minWidth:0}}>
-          <div className="ell" style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)',color:'#fff'}}>{seller?.nickname||'—'}</div>
-          <button onClick={onSair} style={{background:'none',border:'none',color:'var(--on-dark-muted)',cursor:'pointer',
+          <div className="ell" style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)'}}>{seller?.nickname||'—'}</div>
+          <button onClick={onSair} style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer',
             fontSize:'var(--text-2xs)',padding:0,fontWeight:'var(--weight-medium)'}}>Sair</button>
         </div>
       </div>
@@ -7624,10 +7624,10 @@ function NavItem({item,active,onSelect}){
     <button onClick={()=>onSelect(item.id)} aria-current={active?'page':undefined}
       onMouseEnter={()=>setHv(true)} onMouseLeave={()=>setHv(false)}
       style={{display:'flex',alignItems:'center',gap:11,width:'100%',height:'var(--control-h-lg)',padding:'0 12px',
-        borderRadius:'var(--radius-lg)',border:active?'1px solid rgba(255,255,255,.16)':'1px solid transparent',cursor:'pointer',textAlign:'left',transition:'var(--tr),transform var(--duration-fast) var(--ease-out)',
+        borderRadius:'var(--radius-lg)',border:'1px solid transparent',cursor:'pointer',textAlign:'left',transition:'var(--tr),transform var(--duration-fast) var(--ease-out)',
         fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',
-        background:active?'var(--orange-600)':hv?'rgba(255,255,255,.075)':'transparent',
-        color:active?'#fff':hv?'#fff':'var(--on-dark-muted)',
+        background:active?'var(--orange-600)':hv?'var(--purple-50)':'transparent',
+        color:active?'#fff':hv?'var(--purple-500)':'var(--text-body)',
         boxShadow:'none'}}>
       <Icon name={item.icon} size={18}/>
       <span className="ell" style={{flex:1}}>{item.label}</span>
@@ -7642,13 +7642,13 @@ function BottomNav({active,onSelect,admin}){
   return (<>
     {grupoAberto&&<div onClick={()=>setAberto(null)} style={{position:'fixed',inset:0,zIndex:39,background:'rgba(16,13,20,.35)'}}>
       <div onClick={e=>e.stopPropagation()} style={{position:'fixed',left:8,right:8,bottom:'calc(var(--layout-bottomnav-h) + env(safe-area-inset-bottom) + 8px)',
-        background:'rgba(24,20,30,.98)',borderRadius:'var(--radius-xl)',padding:8,display:'flex',flexDirection:'column',gap:2,boxShadow:'0 18px 40px -12px rgba(0,0,0,.6)'}}>
-        <div style={{fontSize:'var(--text-2xs)',color:'var(--on-dark-muted)',padding:'4px 10px',fontWeight:'var(--weight-bold)',textTransform:'uppercase',letterSpacing:'.06em'}}>{grupoAberto.label}</div>
+        background:'#FFFFFF',border:'1px solid var(--border-default)',borderRadius:'var(--radius-xl)',padding:8,display:'flex',flexDirection:'column',gap:2,boxShadow:'0 18px 40px -12px rgba(31,24,42,.35)'}}>
+        <div style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)',padding:'4px 10px',fontWeight:'var(--weight-bold)',textTransform:'uppercase',letterSpacing:'.06em'}}>{grupoAberto.label}</div>
         {grupoAberto.filhos.map(f=><NavItem key={f.id} item={f} active={active===f.id} onSelect={id=>{setAberto(null);onSelect(id);}}/>)}
       </div>
     </div>}
-    <nav style={{position:'fixed',bottom:0,left:0,right:0,minHeight:'var(--layout-bottomnav-h)',background:'rgba(16,13,20,.96)',
-      borderTop:'1px solid var(--border-inverse)',zIndex:40,display:'flex',alignItems:'stretch',backdropFilter:'blur(14px)',
+    <nav style={{position:'fixed',bottom:0,left:0,right:0,minHeight:'var(--layout-bottomnav-h)',background:'rgba(255,255,255,.97)',
+      borderTop:'1px solid var(--border-default)',zIndex:40,display:'flex',alignItems:'stretch',backdropFilter:'blur(14px)',
       paddingBottom:'env(safe-area-inset-bottom)'}}>
       {entradas.map(it=>{
         const on=it.filhos?it.filhos.some(f=>f.id===active):active===it.id;
@@ -7656,7 +7656,7 @@ function BottomNav({active,onSelect,admin}){
           aria-expanded={it.filhos?aberto===it.id:undefined}
           style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:4,background:'none',
             border:'none',cursor:'pointer',padding:'8px 4px',flex:1,minWidth:0,minHeight:'var(--tap-target-min)',
-            color:on||aberto===it.id?'var(--orange-400)':'var(--on-dark-muted)',transition:'color var(--duration-fast) var(--ease-standard)'}}>
+            color:on||aberto===it.id?'var(--orange-600)':'var(--text-muted)',transition:'color var(--duration-fast) var(--ease-standard)'}}>
           <Icon name={it.icon} size={21}/>
           <span className="ell" style={{fontSize:'var(--text-2xs)',fontWeight:on?'var(--weight-bold)':'var(--weight-medium)',maxWidth:'100%'}}>{it.curto}</span>
         </button>;
@@ -7686,24 +7686,24 @@ function Drawer({open,onClose,active,onSelect,seller,onSair,admin}){
           if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
           if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
         }
-      }} onClick={e=>e.stopPropagation()} style={{width:'min(280px,82vw)',background:'var(--surface-nav)',
+      }} onClick={e=>e.stopPropagation()} style={{width:'min(280px,82vw)',background:'#FFFFFF',
         display:'flex',flexDirection:'column',animation:'rise var(--duration-base) var(--ease-out)'}}>
         <div style={{height:'var(--layout-topbar-h)',display:'flex',alignItems:'center',justifyContent:'space-between',padding:'0 var(--space-4) 0 var(--space-5)'}}>
-          <div style={{background:'#FFFFFF',borderRadius:12,padding:'9px 12px',display:'flex',alignItems:'center'}}><Logo height={16}/></div>
+          <Logo height={17}/>
           <button onClick={onClose} aria-label="Fechar menu" style={{background:'none',border:'none',cursor:'pointer',
-            color:'var(--on-dark-muted)',display:'flex',padding:8}}><Icon name="x" size={18}/></button>
+            color:'var(--text-muted)',display:'flex',padding:8}}><Icon name="x" size={18}/></button>
         </div>
         <nav style={{flex:1,padding:'var(--space-2) var(--space-3)',display:'flex',flexDirection:'column',gap:2}}>
           <NavLista admin={admin} active={active} onSelect={id=>{onSelect(id);onClose();}}/>
         </nav>
-        <div style={{padding:'var(--space-3)',borderTop:'1px solid var(--border-inverse)',display:'flex',alignItems:'center',gap:10}}>
+        <div style={{padding:'var(--space-3)',borderTop:'1px solid var(--border-default)',display:'flex',alignItems:'center',gap:10}}>
           <span style={{width:32,height:32,borderRadius:'50%',background:'var(--purple-500)',color:'#fff',display:'flex',
             alignItems:'center',justifyContent:'center',flexShrink:0,fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)'}}>
             {(seller?.nickname||'·').slice(0,2).toUpperCase()}
           </span>
           <div style={{flex:1,minWidth:0}}>
-            <div className="ell" style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)',color:'#fff'}}>{seller?.nickname||'—'}</div>
-            <button onClick={onSair} style={{background:'none',border:'none',color:'var(--on-dark-muted)',cursor:'pointer',fontSize:'var(--text-2xs)',padding:0}}>Sair</button>
+            <div className="ell" style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)'}}>{seller?.nickname||'—'}</div>
+            <button onClick={onSair} style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer',fontSize:'var(--text-2xs)',padding:0}}>Sair</button>
           </div>
         </div>
       </div>
