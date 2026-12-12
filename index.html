@@ -2576,7 +2576,26 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
   const [status,setStatus]=useState('todos');
   const [ordem,setOrdem]=useState('original');
   const [impostoGlobal,setImpostoGlobal]=useState('');
-  const todos=dados?.anuncios||[];
+  // Produtos vendidos sem custo que não vieram na lista de anúncios do ML
+  // (conta com muitos anúncios, anúncio novo ainda fora do índice, encerrado...).
+  // Entram no topo da lista, marcados, para o custo poder ser cadastrado aqui mesmo:
+  // o custo é gravado no SKU e no código MLB, que é o que a venda procura.
+  const catalogo=dados?.anuncios||[];
+  const chavesCat=new Set();
+  catalogo.forEach(a=>[a.sku,a.id,a.itemId].forEach(k=>{if(k)chavesCat.add(String(k));}));
+  const foraLista=[],porChave={};
+  (dados?.pedidos||[]).forEach(p=>{
+    if(p.temCusto!==false||p.status==='cancelled')return;
+    const sku=p.sku&&p.sku!=='—'?String(p.sku):null, item=p.itemId?String(p.itemId):null;
+    if(!sku&&!item)return;
+    if((item&&chavesCat.has(item))||(sku&&chavesCat.has(sku)))return;
+    const k=item||sku;
+    if(porChave[k]){porChave[k].vendas+=p.qtde||1;return;}
+    const novo={id:'fora-'+k,itemId:item,sku:sku||item,titulo:p.titulo,foto:p.foto,conta:p.conta,status:'fora',
+      estoque:null,visitas:null,vendas:p.qtde||1,preco:(p.qtde||1)>0?(p.valor||0)/(p.qtde||1):(p.valor||0),custo:0,imposto:0,foraDoCatalogo:true};
+    porChave[k]=novo;foraLista.push(novo);
+  });
+  const todos=[...foraLista,...catalogo];
   const multiConta=(dados?.contasUsadas?.length||0)>1;
   // Valores ja salvos: valem na tela ate os dados novos chegarem do servidor
   const [salvos,setSalvos]=useState({});
@@ -2591,7 +2610,8 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
     if(status==='semestoque'&&(a.estoque??1)>0)return false;
     if(!busca)return true;
     const q=busca.toLowerCase();
-    return String(a.titulo||'').toLowerCase().includes(q)||String(a.sku).toLowerCase().includes(q);
+    return String(a.titulo||'').toLowerCase().includes(q)||String(a.sku).toLowerCase().includes(q)
+      ||String(a.itemId||a.id||'').toLowerCase().replace('-','').includes(q.replace('-',''));
   });
   if(ordem==='titulo')anuncios.sort((a,b)=>String(a.titulo).localeCompare(String(b.titulo),'pt-BR'));
   if(ordem==='vendas')anuncios.sort((a,b)=>(b.vendas||0)-(a.vendas||0));
@@ -2751,6 +2771,14 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
           </Note>
         </div>
       )}
+      {foraLista.length>0&&(
+        <div style={{marginBottom:'var(--layout-grid-gap)'}}>
+          <Note tone="warning" icon="package-search">
+            <strong>{foraLista.length} {foraLista.length===1?'produto vendido não veio':'produtos vendidos não vieram'} na lista de anúncios do Mercado Livre.</strong>{' '}
+            {foraLista.length===1?'Ele aparece no topo da tabela, marcado':'Eles aparecem no topo da tabela, marcados'} com "fora da lista de anúncios". Dá para cadastrar o custo aqui mesmo e salvar normalmente.
+          </Note>
+        </div>
+      )}
       {/* Tabela */}
       <Card pad={false}>
         <div className="data-scroll">
@@ -2774,20 +2802,23 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
                   <div className="ell" title={a.titulo} style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{a.titulo}</div>
                   <div style={{marginTop:5,display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
                     {editado&&<Badge tone="brand">Não salvo</Badge>}
-                    <Badge tone={a.status==='active'?'success':a.status==='paused'?'warning':'neutral'} dot>
-                      {a.status==='active'?'Ativo':a.status==='paused'?'Pausado':a.status==='closed'?'Encerrado':a.status}
-                    </Badge>
-                    {(a.estoque??0)===0&&<Badge tone="neutral">Sem estoque</Badge>}
-                    <span className="tab" style={{fontSize:'var(--text-xs)',color:'var(--text-subtle)'}}>{NUM(a.vendas)} vendas</span>
+                    {a.foraDoCatalogo
+                      ?<Badge tone="warning" dot>Vendido · fora da lista de anúncios</Badge>
+                      :<Badge tone={a.status==='active'?'success':a.status==='paused'?'warning':'neutral'} dot>
+                        {a.status==='active'?'Ativo':a.status==='paused'?'Pausado':a.status==='closed'?'Encerrado':a.status}
+                      </Badge>}
+                    {!a.foraDoCatalogo&&(a.estoque??0)===0&&<Badge tone="neutral">Sem estoque</Badge>}
+                    {a.foraDoCatalogo&&a.itemId&&<span className="mono" style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)'}}>{a.itemId}</span>}
+                    <span className="tab" style={{fontSize:'var(--text-xs)',color:'var(--text-subtle)'}}>{NUM(a.vendas)} {a.foraDoCatalogo?(a.vendas===1?'vendida no período':'vendidas no período'):'vendas'}</span>
                   </div>
                 </div>
                 {multiConta&&<div data-label="Conta" className="ell" style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>{a.conta}</div>}
                 <div data-label="SKU" className="ell mono" title={a.sku} style={{fontSize:'var(--text-2xs)',color:'var(--text-muted)'}}>{a.sku}</div>
                 <div data-label="Preço" className="tab" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)',textAlign:'right'}}>{BRL(a.preco)}</div>
                 <div data-label="Estoque" className="tab" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',textAlign:'right',
-                  color:a.estoque<=3?'var(--status-danger-fg)':'var(--text-body)'}}>{NUM(a.estoque)}</div>
+                  color:a.estoque!=null&&a.estoque<=3?'var(--status-danger-fg)':'var(--text-body)'}}>{a.estoque==null?'—':NUM(a.estoque)}</div>
                 <div data-label="Visitas" className="tab" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-medium)',textAlign:'right',
-                  color:a.visitas>0?'var(--text-body)':'var(--text-subtle)'}}>{NUM(a.visitas)}</div>
+                  color:a.visitas>0?'var(--text-body)':'var(--text-subtle)'}}>{a.visitas==null?'—':NUM(a.visitas)}</div>
                 {!somenteLeitura&&<>
                 <div data-label="Custo unitário (R$)" className="cost-cell" style={{position:'relative'}}>
                   <span className="cost-prefix" style={{position:'absolute',left:9,top:'50%',transform:'translateY(-50%)',fontSize:'var(--text-2xs)',color:'var(--text-muted)',pointerEvents:'none'}}>R$</span>
