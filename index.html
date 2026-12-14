@@ -181,6 +181,7 @@ button:disabled{transform:none!important}
 .pulso-vivo{animation:pulsoVivo 1.8s infinite}
 @media(prefers-reduced-motion:reduce){.pulso-vivo{animation:none}}
 @media(max-width:900px){.tv-grid{grid-template-columns:1fr!important}}
+@media(max-width:600px){.aovivo-linha{grid-template-columns:44px 44px minmax(0,1fr) auto!important;gap:8px!important}.aovivo-conta{display:none}}
 .meta-topo{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px;align-items:center}
 @media(max-width:1100px){.faixa-roxa{grid-template-columns:1fr}.dash-c,.dash-c-sem-meta>div{grid-template-columns:1fr}}
 @media(max-width:760px){.faixa-roxa{padding:18px;border-radius:16px;gap:14px}.faixa-nums{grid-template-columns:1fr 1fr;gap:12px}.faixa-nums>div:first-child{grid-column:1/-1}.faixa-v{font-size:22px}.faixa-v1{font-size:34px}.faixa-sinais{font-size:12px}.avisos-grid{grid-template-columns:1fr}.kpi-regua{grid-template-columns:1fr 1fr}.meta-topo{grid-template-columns:1fr}.comp-pct{min-width:0}}
@@ -7627,6 +7628,7 @@ function ViewHub({perfil,mentoradoAtivo,onAbrir,onVoltarParaMim}){
 
 const NAV=[
   {id:'dashboard',icon:'layout-dashboard',label:'Visão geral',curto:'Início'},
+  {id:'aovivo',icon:'radio',label:'Vendas ao vivo',curto:'Ao vivo'},
   {id:'dia',soAdmin:true,icon:'calendar-days',label:'Dia a dia',curto:'Dia'},
   {id:'pedidos',icon:'shopping-cart',label:'Pedidos',curto:'Pedidos',grupo:'vendas'},
   {id:'skus',icon:'boxes',label:'Por produto',curto:'Produtos',grupo:'vendas'},
@@ -7806,79 +7808,163 @@ function SeloAoVivo({modo}){
     <span className="pulso-vivo" style={{width:7,height:7,borderRadius:'50%',background:'var(--status-success-fg)'}}/>Ao vivo
   </span>);
 }
-function ModoTV({dados,loading,tr,somVenda,onSom,onSair}){
+/* Página "Vendas ao vivo": separada da Visão geral, sempre no dia de hoje.
+   Busca os próprios números (não mexe no período nem nos dados das outras telas). */
+function ViewAoVivo({contasAtivas,mentorado,uid}){
+  const [dados,setDados]=useState(null);
+  const [loading,setLoading]=useState(false);
+  const [err,setErr]=useState('');
+  const [tr,setTr]=useState({modo:'off'});
   const [agora,setAgora]=useState(new Date());
-  useEffect(()=>{const t=setInterval(()=>setAgora(new Date()),15000);return()=>clearInterval(t);},[]);
-  // Tela sempre acesa enquanto o modo TV estiver aberto
+  const [cheia,setCheia]=useState(false);
+  const [somVenda,setSomVenda]=useState(()=>{try{return localStorage.getItem('mlSomVenda')==='1';}catch(e){return false;}});
+  const [avisos,setAvisos]=useState([]);
+  const caixa=useRef(null),req=useRef(0),carregando=useRef(false),pendente=useRef(false),ids=useRef(null),versao=useRef(null),timer=useRef(null),somRef=useRef(somVenda),diaRef=useRef(hojeISO());
+  somRef.current=somVenda;
+  const contasKey=(contasAtivas||[]).join(',');
+  const carregar=async()=>{
+    if(carregando.current){pendente.current=true;return;}
+    carregando.current=true;pendente.current=false;
+    const meu=++req.current;setLoading(true);
+    try{
+      const r=await call('mlGetDados',{periodo:'hoje',intervalo:null,contas:contasAtivas?.length?contasAtivas:null,comoUid:mentorado?.uid||null});
+      if(meu!==req.current)return;
+      const lista=(r?.pedidos||[]);
+      const ant=ids.current;
+      if(ant&&ant.dia===diaRef.current&&ant.contas===contasKey){
+        const novos=lista.filter(p=>!ant.set.has(p.id)&&p.status!=='cancelled').slice(0,3);
+        if(novos.length){
+          const ag=Date.now();
+          setAvisos(l=>[...novos.map((p,i)=>({k:p.id+'-'+ag,titulo:p.titulo,foto:p.foto,valor:p.valor,qtde:p.qtde,conta:p.conta,ate:ag+8000+i*600})),...l].slice(0,4));
+          if(somRef.current)tocarPlim();
+        }
+      }
+      ids.current={dia:diaRef.current,contas:contasKey,set:new Set(lista.map(p=>p.id))};
+      setDados({...r,hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})});setErr('');
+    }catch(e){if(meu===req.current)setErr(e?.message||'falha');}
+    finally{
+      if(meu===req.current)setLoading(false);
+      carregando.current=false;
+      if(pendente.current&&!document.hidden)setTimeout(carregar,800);
+    }
+  };
+  const carregarRef=useRef(carregar);carregarRef.current=carregar;
+  // Primeira carga e troca de contas
+  useEffect(()=>{ids.current=null;carregarRef.current();},[contasKey,mentorado?.uid]);
+  // Relógio + virada do dia (à meia-noite "hoje" muda)
+  useEffect(()=>{const t=setInterval(()=>{setAgora(new Date());const d=hojeISO();if(d!==diaRef.current){diaRef.current=d;ids.current=null;carregarRef.current();}},15000);return()=>clearInterval(t);},[]);
+  // Sinal do servidor; sem permissão, consulta leve a cada 20s; sem servidor novo, fica desligado
+  useEffect(()=>{
+    let cancel=false,parar=()=>{};
+    versao.current=null;setTr({modo:'off'});
+    const aoSinal=v=>{
+      if(cancel||v==null)return;
+      if(versao.current===null){versao.current=v;return;}
+      if(v!==versao.current){versao.current=v;clearTimeout(timer.current);
+        timer.current=setTimeout(()=>{if(document.hidden)pendente.current=true;else carregarRef.current();},1200);}
+    };
+    const consultar=()=>{
+      let t=null,falhas=0;
+      const tick=async()=>{
+        if(cancel)return;
+        if(document.hidden){t=setTimeout(tick,30000);return;}
+        try{const r=await call('mlTempoRealSinal',{comoUid:mentorado?.uid||null});falhas=0;
+          if(!cancel){if(r&&r.atualizadoEm)setTr({modo:'consulta'});aoSinal(Number(r?.versao)||0);}}
+        catch(e){falhas++;if(falhas>=2&&/not-found|not_found|internal|unimplemented/i.test(String(e?.code||e?.message||''))){if(!cancel)setTr({modo:'off'});return;}}
+        t=setTimeout(tick,falhas?60000:20000);
+      };
+      t=setTimeout(tick,1500);parar=()=>clearTimeout(t);
+    };
+    if(!mentorado){
+      try{
+        const un=db.collection('users').doc(uid).collection('tempoReal').doc('sinal').onSnapshot(
+          snap=>{if(cancel)return;if(snap.exists)setTr({modo:'ao-vivo'});aoSinal(snap.exists?(Number(snap.data().versao)||0):0);},
+          ()=>{if(!cancel)consultar();});
+        parar=()=>{try{un();}catch(e){}};
+      }catch(e){consultar();}
+    }else consultar();
+    return()=>{cancel=true;parar();clearTimeout(timer.current);};
+  },[uid,mentorado?.uid]);
+  // Sem tempo real: atualiza sozinho a cada 2 min com a aba aberta
+  useEffect(()=>{if(tr.modo!=='off')return;const t=setInterval(()=>{if(!document.hidden)carregarRef.current();},120000);return()=>clearInterval(t);},[tr.modo]);
+  // Aba voltou a ficar visível com venda esperando
+  useEffect(()=>{const v=()=>{if(!document.hidden&&pendente.current)carregarRef.current();};document.addEventListener('visibilitychange',v);return()=>document.removeEventListener('visibilitychange',v);},[]);
+  // Tela acesa enquanto a página estiver aberta; tela cheia só desta caixa
   useEffect(()=>{
     let lock=null,vivo=true;
     const pedir=async()=>{try{if(navigator.wakeLock&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen');}catch(e){}};
     pedir();const vis=()=>{if(vivo&&document.visibilityState==='visible')pedir();};
-    document.addEventListener('visibilitychange',vis);
-    const esc=e=>{if(e.key==='Escape'&&!document.fullscreenElement)onSair();};
-    window.addEventListener('keydown',esc);
-    return()=>{vivo=false;document.removeEventListener('visibilitychange',vis);window.removeEventListener('keydown',esc);try{lock&&lock.release();}catch(e){}};
+    const fs=()=>setCheia(document.fullscreenElement===caixa.current);
+    document.addEventListener('visibilitychange',vis);document.addEventListener('fullscreenchange',fs);
+    return()=>{vivo=false;document.removeEventListener('visibilitychange',vis);document.removeEventListener('fullscreenchange',fs);try{lock&&lock.release();}catch(e){}
+      try{if(document.fullscreenElement)document.exitFullscreen?.();}catch(e){}};
   },[]);
+  useEffect(()=>{if(!avisos.length)return;const t=setTimeout(()=>setAvisos(l=>l.filter(a=>a.ate>Date.now())),1000);return()=>clearTimeout(t);},[avisos]);
+  const alternarSom=()=>setSomVenda(v=>{const n=!v;try{localStorage.setItem('mlSomVenda',n?'1':'0');}catch(e){}if(n)tocarPlim();return n;});
+  const telaCheia=()=>{try{if(document.fullscreenElement)document.exitFullscreen?.();else caixa.current?.requestFullscreen?.();}catch(e){}};
+
   const m=dados?.metricas||{};
   const rt=dados?.ritmo, varH=rt?.variacaoMesmaHora, mm=dados?.metaMes;
-  const vendas=(dados?.pedidos||[]).filter(p=>p.status!=='cancelled').slice().sort((a,b)=>String(b.dataISO).localeCompare(String(a.dataISO))).slice(0,7);
+  const vendas=(dados?.pedidos||[]).filter(p=>p.status!=='cancelled').slice().sort((a,b)=>String(b.dataISO).localeCompare(String(a.dataISO))).slice(0,cheia?8:10);
   const hora=iso=>{try{return new Date(iso).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});}catch(e){return '';}};
-  const telaCheia=()=>{try{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.();}catch(e){}};
   const big=(rot,val,cap,tam)=>(<div style={{minWidth:0}}>
     <div style={{fontSize:'clamp(12px,1.1vw,16px)',color:'#CBA8EF',fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase'}}>{rot}</div>
     <div className="tab" style={{fontSize:tam,fontWeight:800,lineHeight:1.05,letterSpacing:'-.02em',color:'#fff'}}>{val}</div>
     {cap&&<div style={{fontSize:'clamp(13px,1.2vw,18px)',color:'#E5D3F7',marginTop:4}}>{cap}</div>}
   </div>);
-  return (<div role="dialog" aria-label="Modo TV" style={{position:'fixed',inset:0,zIndex:400,background:'linear-gradient(135deg,#240140 0%,#4F0188 55%,#7B2ECC 100%)',color:'#fff',
-    display:'flex',flexDirection:'column',padding:'clamp(16px,2.4vw,40px)',gap:'clamp(12px,2vw,28px)',overflow:'auto',fontFamily:'var(--font-sans)'}}>
-    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-      <div style={{display:'flex',alignItems:'center',gap:14}}>
-        <div style={{background:'#fff',borderRadius:12,padding:'8px 12px'}}><Logo height={16}/></div>
-        <SeloAoVivo modo={tr.modo}/>
-        {tr.modo!=='ao-vivo'&&tr.modo!=='consulta'&&<span style={{fontSize:13,color:'#E5D3F7'}}>Atualiza a cada 3 min</span>}
+  return (<div>
+    <div ref={caixa} style={{background:'linear-gradient(135deg,#240140 0%,#4F0188 55%,#7B2ECC 100%)',color:'#fff',borderRadius:cheia?0:24,
+      display:'flex',flexDirection:'column',padding:'clamp(16px,2.4vw,40px)',gap:'clamp(12px,2vw,28px)',minHeight:cheia?'100vh':'calc(100vh - var(--layout-topbar-h) - 48px)',overflow:'auto'}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+          {cheia&&<div style={{background:'#fff',borderRadius:12,padding:'8px 12px'}}><Logo height={16}/></div>}
+          <SeloAoVivo modo={tr.modo}/>
+          <span style={{fontSize:13,color:'#E5D3F7'}}>{tr.modo==='off'?'Atualiza sozinho a cada 2 min':'Venda nova entra sozinha'}{dados?.hora?` · atualizado ${dados.hora}`:''}{loading?' · atualizando…':''}</span>
+        </div>
+        <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+          <span className="tab" style={{fontSize:'clamp(18px,2vw,30px)',fontWeight:800}}>{agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>
+          <button onClick={alternarSom} style={tvBtn} aria-pressed={somVenda}>{somVenda?'🔔 Som ligado':'🔕 Som desligado'}</button>
+          <button onClick={()=>carregarRef.current()} style={tvBtn} disabled={loading}>↻ Atualizar</button>
+          <button onClick={telaCheia} style={tvBtn}>{cheia?'✕ Sair da tela cheia':'⛶ Tela cheia'}</button>
+        </div>
       </div>
-      <div style={{display:'flex',alignItems:'center',gap:10}}>
-        <span className="tab" style={{fontSize:'clamp(18px,2vw,30px)',fontWeight:800}}>{agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>
-        <button onClick={onSom} style={tvBtn}>{somVenda?'🔔 Som ligado':'🔕 Som desligado'}</button>
-        <button onClick={telaCheia} style={tvBtn}>⛶ Tela cheia</button>
-        <button onClick={onSair} style={tvBtn}>✕ Sair</button>
-      </div>
-    </div>
-    {!dados&&<div style={{fontSize:24}}>Carregando…</div>}
-    {dados&&<>
-      <div style={{display:'grid',gridTemplateColumns:'minmax(0,1.6fr) minmax(0,1fr)',gap:'clamp(12px,2vw,28px)',alignItems:'stretch'}} className="tv-grid">
-        <div style={{display:'flex',flexDirection:'column',gap:'clamp(12px,2vw,28px)',justifyContent:'space-between'}}>
-          {big('Faturamento de hoje',BRL(m.fat),`${NUM(m.pedidosDia)} pedidos · ${NUM(m.qtd)} unidades`,'clamp(48px,8vw,128px)')}
-          <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'clamp(10px,1.6vw,24px)'}}>
-            {big('Lucro',BRL(m.lucro),m.semCusto>0?'parcial: há vendas sem custo':'depois de custos e tarifas','clamp(24px,3vw,48px)')}
-            {big('Margem',PCT(m.margem),'sobre o faturamento','clamp(24px,3vw,48px)')}
-            {big('vs ontem nessa hora',varH==null?'—':`${varH>0?'+':''}${fmt1(varH)}%`,rt?.anteriorMesmaHora?`ontem: ${BRL(rt.anteriorMesmaHora.faturamento)}`:null,'clamp(24px,3vw,48px)')}
+      {err&&<div style={{background:'rgba(255,89,14,.18)',border:'1px solid rgba(255,89,14,.5)',borderRadius:12,padding:'8px 12px',fontSize:14}}>Não consegui atualizar agora ({err}). Os números abaixo são da última atualização.</div>}
+      {!dados&&!err&&<div style={{fontSize:22,color:'#E5D3F7'}}>Carregando as vendas de hoje…</div>}
+      {dados&&<>
+        <div style={{display:'grid',gridTemplateColumns:'minmax(0,1.6fr) minmax(0,1fr)',gap:'clamp(12px,2vw,28px)',alignItems:'stretch'}} className="tv-grid">
+          <div style={{display:'flex',flexDirection:'column',gap:'clamp(12px,2vw,28px)',justifyContent:'space-between'}}>
+            {big('Faturamento de hoje',BRL(m.fat),`${NUM(m.pedidosDia)} pedidos · ${NUM(m.qtd)} unidades`,'clamp(44px,7vw,128px)')}
+            <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'clamp(10px,1.6vw,24px)'}}>
+              {big('Lucro',BRL(m.lucro),m.semCusto>0?'parcial: há vendas sem custo':'depois de custos e tarifas','clamp(22px,2.8vw,48px)')}
+              {big('Margem',PCT(m.margem),'sobre o faturamento','clamp(22px,2.8vw,48px)')}
+              {big('vs ontem nessa hora',varH==null?'—':`${varH>0?'+':''}${fmt1(varH)}%`,rt?.anteriorMesmaHora?`ontem: ${BRL(rt.anteriorMesmaHora.faturamento)}`:null,'clamp(22px,2.8vw,48px)')}
+            </div>
+          </div>
+          <div style={{background:'rgba(255,255,255,.96)',borderRadius:20,padding:'clamp(12px,1.6vw,24px)',color:'var(--text-strong)',display:'flex',flexDirection:'column',justifyContent:'center',gap:8}}>
+            {mm&&mm.meta>0?<>
+              <div style={{fontSize:13,fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase',color:'var(--purple-400)'}}>Meta do mês</div>
+              <Velocimetro largura={420} pct={mm.pctRealizado||0} esperado={mm.metaAteOntem&&mm.meta?mm.metaAteOntem/mm.meta*100:null} previsao={mm.projecao!=null?mm.projecao/mm.meta*100:null}/>
+              <div className="tab" style={{textAlign:'center',fontSize:'clamp(14px,1.3vw,20px)'}}><b>{BRL(mm.realizado)}</b> de {BRL(mm.meta)}</div>
+            </>:<div style={{textAlign:'center',color:'var(--text-muted)'}}>Sem meta do mês definida</div>}
           </div>
         </div>
-        <div style={{background:'rgba(255,255,255,.96)',borderRadius:20,padding:'clamp(12px,1.6vw,24px)',color:'var(--text-strong)',display:'flex',flexDirection:'column',justifyContent:'center',gap:8}}>
-          {mm&&mm.meta>0?<>
-            <div style={{fontSize:13,fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase',color:'var(--purple-400)'}}>Meta do mês</div>
-            <Velocimetro largura={420} pct={mm.pctRealizado||0} esperado={mm.metaAteOntem&&mm.meta?mm.metaAteOntem/mm.meta*100:null} previsao={mm.projecao!=null?mm.projecao/mm.meta*100:null}/>
-            <div className="tab" style={{textAlign:'center',fontSize:'clamp(14px,1.3vw,20px)'}}><b>{BRL(mm.realizado)}</b> de {BRL(mm.meta)}</div>
-          </>:<div style={{textAlign:'center',color:'var(--text-muted)'}}>Sem meta do mês definida</div>}
+        <div style={{background:'rgba(255,255,255,.08)',border:'1px solid rgba(255,255,255,.16)',borderRadius:20,padding:'clamp(12px,1.6vw,24px)',flex:1,minHeight:0}}>
+          <div style={{fontSize:'clamp(13px,1.1vw,16px)',color:'#CBA8EF',fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase',marginBottom:10}}>Vendas entrando</div>
+          {vendas.length===0&&<div style={{color:'#E5D3F7',fontSize:18}}>Nenhuma venda hoje ainda.</div>}
+          <div style={{display:'flex',flexDirection:'column',gap:8}}>
+            {vendas.map((p,i)=>(<div key={p.id} className="aovivo-linha" style={{display:'grid',gridTemplateColumns:'auto 56px minmax(0,1fr) auto auto',gap:14,alignItems:'center',
+              padding:'8px 10px',borderRadius:12,background:i===0?'rgba(255,255,255,.14)':'transparent'}}>
+              <span className="tab" style={{fontSize:'clamp(14px,1.2vw,18px)',color:'#E5D3F7',width:52}}>{hora(p.dataISO)}</span>
+              <Thumb src={p.foto} alt={p.titulo} size={48}/>
+              <span className="ell" style={{fontSize:'clamp(15px,1.4vw,22px)',fontWeight:600}}>{p.titulo}</span>
+              <span className="aovivo-conta" style={{fontSize:'clamp(12px,1vw,15px)',color:'#CBA8EF',fontWeight:700}}>{p.conta}</span>
+              <span className="tab" style={{fontSize:'clamp(16px,1.6vw,26px)',fontWeight:800}}>{BRL(p.valor)}</span>
+            </div>))}
+          </div>
         </div>
-      </div>
-      <div style={{background:'rgba(255,255,255,.08)',border:'1px solid rgba(255,255,255,.16)',borderRadius:20,padding:'clamp(12px,1.6vw,24px)',flex:1,minHeight:0}}>
-        <div style={{fontSize:'clamp(13px,1.1vw,16px)',color:'#CBA8EF',fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase',marginBottom:10}}>Vendas entrando</div>
-        {vendas.length===0&&<div style={{color:'#E5D3F7',fontSize:18}}>Nenhuma venda hoje ainda.</div>}
-        <div style={{display:'flex',flexDirection:'column',gap:8}}>
-          {vendas.map((p,i)=>(<div key={p.id} style={{display:'grid',gridTemplateColumns:'auto 56px minmax(0,1fr) auto auto',gap:14,alignItems:'center',
-            padding:'8px 10px',borderRadius:12,background:i===0?'rgba(255,255,255,.14)':'transparent'}}>
-            <span className="tab" style={{fontSize:'clamp(14px,1.2vw,18px)',color:'#E5D3F7',width:52}}>{hora(p.dataISO)}</span>
-            <Thumb src={p.foto} alt={p.titulo} size={48}/>
-            <span className="ell" style={{fontSize:'clamp(15px,1.4vw,22px)',fontWeight:600}}>{p.titulo}</span>
-            <span style={{fontSize:'clamp(12px,1vw,15px)',color:'#CBA8EF',fontWeight:700}}>{p.conta}</span>
-            <span className="tab" style={{fontSize:'clamp(16px,1.6vw,26px)',fontWeight:800}}>{BRL(p.valor)}</span>
-          </div>))}
-        </div>
-      </div>
-    </>}
-    {loading&&dados&&<div style={{position:'fixed',left:16,bottom:12,fontSize:12,color:'#E5D3F7'}}>atualizando…</div>}
+      </>}
+      <AvisosVenda lista={avisos} onFechar={k=>setAvisos(l=>l.filter(a=>a.k!==k))}/>
+    </div>
   </div>);
 }
 const tvBtn={height:36,padding:'0 14px',borderRadius:10,border:'1px solid rgba(255,255,255,.35)',background:'rgba(255,255,255,.1)',color:'#fff',fontFamily:'inherit',fontWeight:700,fontSize:13,cursor:'pointer',whiteSpace:'nowrap'};
@@ -7977,74 +8063,6 @@ function AppLogado({user,erroConexao}){
     setDados(d=>d?{...d,anuncios:r.anuncios||[],_anunciosAoVivo:hora,_anunciosChave:chaveDados()}:d);
     return {anuncios:r.anuncios||[],hora};
   }
-  // ── Tempo real ────────────────────────────────────────────
-  const [tr,setTr]=useState({modo:'off'});           // off | ao-vivo | consulta
-  const [tv,setTv]=useState(false);
-  const [somVenda,setSomVenda]=useState(()=>{try{return localStorage.getItem('mlSomVenda')==='1';}catch(e){return false;}});
-  const [avisos,setAvisos]=useState([]);
-  const trVersao=useRef(null),trTimer=useRef(null),trPendente=useRef(false),trDisparou=useRef(false),idsConhecidos=useRef(null),trCarregar=useRef(null);
-  const periodoComHoje=['hoje','7d','30d','mes'].includes(periodo)||(periodo==='personalizado'&&intervalo?.to>=hojeISO());
-  trCarregar.current=()=>{
-    if(!periodoComHoje)return;                                   // ontem / período passado não muda
-    if(dirty||loading||document.hidden){trPendente.current=true;return;}
-    trPendente.current=false;trDisparou.current=true;carregar(true);
-  };
-  // Escuta o sinal do servidor. Sem permissão ou sem o servidor novo, cai para
-  // uma consulta leve a cada 20s; se nem isso existir, fica como antes.
-  useEffect(()=>{
-    let cancel=false,parar=()=>{};
-    trVersao.current=null;setTr({modo:'off'});
-    const aoSinal=v=>{
-      if(cancel||v==null)return;
-      if(trVersao.current===null){trVersao.current=v;return;}
-      if(v!==trVersao.current){trVersao.current=v;clearTimeout(trTimer.current);trTimer.current=setTimeout(()=>trCarregar.current&&trCarregar.current(),1200);}
-    };
-    const consultar=()=>{
-      let t=null,falhas=0;
-      const tick=async()=>{
-        if(cancel)return;
-        if(document.hidden){t=setTimeout(tick,30000);return;}
-        try{const r=await call('mlTempoRealSinal',{comoUid:mentorado?.uid||null});falhas=0;
-          if(!cancel){if(r&&r.atualizadoEm)setTr({modo:'consulta'});aoSinal(Number(r?.versao)||0);}}
-        catch(e){falhas++;if(falhas>=2&&/not-found|not_found|internal|unimplemented/i.test(String(e?.code||e?.message||''))){if(!cancel)setTr({modo:'off'});return;}}
-        t=setTimeout(tick,falhas?60000:20000);
-      };
-      t=setTimeout(tick,1500);parar=()=>clearTimeout(t);
-    };
-    if(!mentorado){
-      try{
-        const un=db.collection('users').doc(user.uid).collection('tempoReal').doc('sinal').onSnapshot(
-          snap=>{if(cancel)return;if(snap.exists)setTr({modo:'ao-vivo'});aoSinal(snap.exists?(Number(snap.data().versao)||0):0);},
-          ()=>{if(!cancel)consultar();});
-        parar=()=>{try{un();}catch(e){}};
-      }catch(e){consultar();}
-    }else consultar();
-    return()=>{cancel=true;parar();clearTimeout(trTimer.current);};
-  },[user.uid,mentorado?.uid]);
-  // Terminou de carregar com aviso esperando, ou a aba voltou a ficar visível
-  useEffect(()=>{if(!loading&&trPendente.current){const t=setTimeout(()=>trCarregar.current(),800);return()=>clearTimeout(t);}},[loading,dirty]);
-  useEffect(()=>{const v=()=>{if(!document.hidden&&trPendente.current)trCarregar.current();};document.addEventListener('visibilitychange',v);return()=>document.removeEventListener('visibilitychange',v);},[]);
-  // Vendas que apareceram nesta recarga viram aviso (e som, se ligado)
-  useEffect(()=>{
-    const ped=dados?.pedidos;if(!ped||dados._doCache)return;
-    const chave=dados._chave,ant=idsConhecidos.current;
-    if(trDisparou.current&&ant&&ant.chave===chave){
-      const novos=ped.filter(p=>!ant.ids.has(p.id)&&p.status!=='cancelled').slice(0,3);
-      if(novos.length){
-        const ag=Date.now();
-        setAvisos(l=>[...novos.map((p,i)=>({k:p.id+'-'+ag,titulo:p.titulo,foto:p.foto,valor:p.valor,qtde:p.qtde,conta:p.conta,ate:ag+8000+i*600})),...l].slice(0,4));
-        if(somVenda)tocarPlim();
-      }
-    }
-    trDisparou.current=false;
-    idsConhecidos.current={chave,ids:new Set(ped.map(p=>p.id))};
-  },[dados]);
-  useEffect(()=>{if(!avisos.length)return;const t=setTimeout(()=>setAvisos(l=>l.filter(a=>a.ate>Date.now())),1000);return()=>clearTimeout(t);},[avisos]);
-  const alternarSom=()=>setSomVenda(v=>{const n=!v;try{localStorage.setItem('mlSomVenda',n?'1':'0');}catch(e){}if(n)tocarPlim();return n;});
-  const abrirTV=()=>{if(periodo!=='hoje'){setIntervalo(null);setPeriodo('hoje');}setTv(true);try{document.documentElement.requestFullscreen?.();}catch(e){}};
-  const sairTV=()=>{setTv(false);try{if(document.fullscreenElement)document.exitFullscreen?.();}catch(e){}};
-  // Sem tempo real, o modo TV atualiza sozinho a cada 3 min
-  useEffect(()=>{if(!tv||tr.modo!=='off')return;const t=setInterval(()=>{if(!document.hidden&&!loading)carregar(true);},180000);return()=>clearInterval(t);},[tv,tr.modo,loading]);
   // Com numeros guardados deste periodo na tela, nao esconde nada enquanto atualiza
   const telaCarregando=loading&&!(dados&&dados._chave===chaveDados());
   const toggleConta=id=>setContasAtivas(a=>a.includes(id)?(a.length>1?a.filter(x=>x!==id):a):[...a,id]);
@@ -8073,18 +8091,13 @@ function AppLogado({user,erroConexao}){
             {isMobile&&<IconBtn icon="menu" label="Abrir menu" onClick={()=>setDrawer(true)}/>}
             <h1 className="ell" style={{fontSize:isMobile?'var(--text-lg)':'var(--text-xl)',fontWeight:'var(--weight-extrabold)',color:'var(--text-strong)',letterSpacing:'0'}}>{titulo}</h1>
           </div>
-          <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',flexShrink:0}}>
-            <SeloAoVivo modo={tr.modo}/>
+          {view!=='aovivo'&&<div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',flexShrink:0}}>
             {dados?.hora&&!isMobile&&<span className="tab" style={{fontSize:'var(--text-xs)',color:'var(--text-subtle)'}}>Atualizado {dados.hora}</span>}
-            <IconBtn icon={somVenda?'bell-ring':'bell-off'} label={somVenda?'Som de venda ligado (clique para desligar)':'Tocar som a cada venda'} onClick={alternarSom}/>
-            {view==='dashboard'&&!isMobile&&<Btn variant="neutral" size="sm" icon="tv" onClick={abrirTV}>Modo TV</Btn>}
             {isMobile
               ? <IconBtn icon="refresh-cw" label="Atualizar" onClick={carregar} disabled={loading}/>
               : <Btn variant="neutral" size="sm" icon="refresh-cw" onClick={carregar} disabled={loading}>{loading?'Atualizando…':'Atualizar'}</Btn>}
-          </div>
+          </div>}
         </header>
-        {tv&&<ModoTV dados={dados} loading={loading} tr={tr} somVenda={somVenda} onSom={alternarSom} onSair={sairTV}/>}
-        <AvisosVenda lista={avisos} onFechar={k=>setAvisos(l=>l.filter(a=>a.k!==k))}/>
         {/* Aviso: você está vendo a conta de outra pessoa */}
         {mentorado&&(
           <div style={{background:'var(--action-primary)',color:'#fff',
@@ -8107,7 +8120,7 @@ function AppLogado({user,erroConexao}){
 
         <main style={{flex:1,padding:isMobile?'var(--layout-gutter-mobile)':'var(--layout-gutter)',
           maxWidth:'var(--layout-max-content)',width:'100%',minWidth:0,animation:'rise var(--duration-slow) var(--ease-out)'}}>
-          <div className="workspace-status" role="status" aria-live="polite">
+          {view!=='aovivo'&&<div className="workspace-status" role="status" aria-live="polite">
             <span className={loading?'spin':undefined}><Icon name={loading?'loader-circle':err?'circle-alert':'circle-check'} size={14} color={err?'var(--status-danger-fg)':'var(--text-accent)'}/></span>
             <span>{loading?(dados?._doCache&&dados._chave===chaveDados()?<>Mostrando os números de <time>{dados._doCache}</time> · atualizando…</>:'Atualizando dados…'):err?'Atualização não concluída':dados?.hora?<>Dados recebidos às <time>{dados.hora}</time></>:'Aguardando dados'}</span>
             {dados?.origem&&!loading&&(
@@ -8122,8 +8135,9 @@ function AppLogado({user,erroConexao}){
               </span>
             )}
             <span style={{marginLeft:'auto'}}>{rotuloPeriodo}</span>
-          </div>
-          {(err||erroConexao)&&<div role="alert" style={{marginBottom:'var(--layout-grid-gap)'}}>
+          </div>}
+          {view==='aovivo'&&<ViewAoVivo contasAtivas={contasAtivas} mentorado={mentorado} uid={user.uid}/>}
+          {view!=='aovivo'&&(err||erroConexao)&&<div role="alert" style={{marginBottom:'var(--layout-grid-gap)'}}>
             <Note tone="danger" icon="alert-octagon">{err||erroConexao}{dados&&<span> Os dados exibidos são da última atualização concluída.</span>}</Note>
             {err&&<div style={{marginTop:8}}><Btn variant="neutral" icon="refresh-cw" disabled={loading} onClick={carregar}>Tentar novamente</Btn></div>}
           </div>}
