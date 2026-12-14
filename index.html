@@ -7826,6 +7826,7 @@ function ViewAoVivo({contasAtivas,mentorado,uid}){
   const [cheia,setCheia]=useState(false);
   const [somVenda,setSomVenda]=useState(()=>{try{return localStorage.getItem('mlSomVenda')==='1';}catch(e){return false;}});
   const [avisos,setAvisos]=useState([]);
+  const [rankAberto,setRankAberto]=useState(false);
   const caixa=useRef(null),req=useRef(0),carregando=useRef(false),pendente=useRef(false),ids=useRef(null),versao=useRef(null),timer=useRef(null),somRef=useRef(somVenda),diaRef=useRef(hojeISO());
   somRef.current=somVenda;
   const contasKey=(contasAtivas||[]).join(',');
@@ -7912,24 +7913,70 @@ function ViewAoVivo({contasAtivas,mentorado,uid}){
 
   const m=dados?.metricas||{};
   const rt=dados?.ritmo, varH=rt?.variacaoMesmaHora, mm=dados?.metaMes;
-  const vendas=(dados?.pedidos||[]).filter(p=>p.status!=='cancelled').slice().sort((a,b)=>String(b.dataISO).localeCompare(String(a.dataISO))).slice(0,cheia?8:10);
+  const validos=(dados?.pedidos||[]).filter(p=>p.status!=='cancelled');
+  const vendas=validos.slice().sort((a,b)=>String(b.dataISO).localeCompare(String(a.dataISO))).slice(0,8);
+  // Faturamento por loja: toda conta consultada aparece, mesmo sem venda
+  const pedidasIds=contasAtivas?.length?contasAtivas.map(String):null;
+  const lojasBase=(dados?.contas||[]).filter(c=>pedidasIds?pedidasIds.includes(String(c.id)):c.ativa).map(c=>c.nickname||String(c.id));
+  const porLoja={};
+  lojasBase.forEach(n=>{porLoja[n]={conta:n,fat:0,pedidos:0,un:0};});
+  validos.forEach(p=>{const k=p.conta||'Conta';const r=porLoja[k]||(porLoja[k]={conta:k,fat:0,pedidos:0,un:0});r.fat+=Number(p.valor)||0;r.pedidos++;r.un+=Number(p.qtde)||1;});
+  const lojas=Object.values(porLoja).sort((a,b)=>b.fat-a.fat);
+  const fatTotalLojas=lojas.reduce((a,l)=>a+l.fat,0);
+  // Ranking de produtos do dia por unidades vendidas
+  const prod={};
+  validos.forEach(p=>{const k=p.itemId||p.sku||p.titulo;const r=prod[k]||(prod[k]={k,titulo:p.titulo,foto:p.foto,un:0,contas:new Set()});r.un+=Number(p.qtde)||1;if(!r.foto&&p.foto)r.foto=p.foto;if(p.conta)r.contas.add(p.conta);});
+  const ranking=Object.values(prod).sort((a,b)=>b.un-a.un||String(a.titulo).localeCompare(String(b.titulo)));
+  const rankVis=rankAberto?ranking:ranking.slice(0,5);
   const hora=iso=>{try{return new Date(iso).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});}catch(e){return '';}};
-  const big=(rot,val,cap,tam)=>(<div style={{minWidth:0}}>
-    <div style={{fontSize:'clamp(12px,1.1vw,16px)',color:'#CBA8EF',fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase'}}>{rot}</div>
-    <div className="tab" style={{fontSize:tam,fontWeight:800,lineHeight:1.05,letterSpacing:'-.02em',color:'#fff'}}>{val}</div>
-    {cap&&<div style={{fontSize:'clamp(13px,1.2vw,18px)',color:'#E5D3F7',marginTop:4}}>{cap}</div>}
-  </div>);
+  const rot=t=><div className="av-rot">{t}</div>;
   return (<div>
-    <div ref={caixa} style={{background:'linear-gradient(135deg,#240140 0%,#4F0188 55%,#7B2ECC 100%)',color:'#fff',borderRadius:cheia?0:24,
-      display:'flex',flexDirection:'column',padding:'clamp(16px,2.4vw,40px)',gap:'clamp(12px,2vw,28px)',minHeight:cheia?'100vh':'calc(100vh - var(--layout-topbar-h) - 48px)',overflow:'auto'}}>
+    <style>{`
+      .av{container-type:inline-size;color:#fff;background:linear-gradient(135deg,#240140 0%,#4F0188 55%,#7B2ECC 100%);display:flex;flex-direction:column;gap:16px;padding:clamp(14px,2.2cqi,36px);overflow:auto}
+      .av *{box-sizing:border-box}
+      .av-rot{font-size:12px;color:#CBA8EF;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+      .av-painel{container-type:inline-size;min-width:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:16px}
+      .av-num{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:-.02em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .av-hero{display:grid;grid-template-columns:1fr;gap:16px}
+      .av-fat{font-size:min(13cqi,112px)}
+      .av-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+      .av-kpi{container-type:inline-size;min-width:0;background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px}
+      .av-kpi .av-num{font-size:min(14cqi,34px)}
+      .av-cap{font-size:13px;color:#E5D3F7;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .av-lojas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+      .av-loja{container-type:inline-size;min-width:0;background:rgba(255,255,255,.96);color:var(--text-strong);border-radius:14px;padding:12px 14px}
+      .av-loja .av-num{font-size:min(13cqi,30px)}
+      .av-barra{height:6px;border-radius:99px;background:var(--purple-50,#F3EAFB);margin-top:8px;overflow:hidden}
+      .av-barra>span{display:block;height:100%;background:#FF590E;border-radius:99px}
+      .av-baixo{display:grid;grid-template-columns:1fr;gap:16px}
+      .av-rank-h{display:grid;grid-template-columns:28px 48px minmax(0,1fr) 88px;gap:10px;font-size:11px;color:#CBA8EF;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:0 8px 6px}
+      .av-rank{display:grid;grid-template-columns:28px 48px minmax(0,1fr) 88px;gap:10px;align-items:center;padding:8px;border-radius:12px}
+      .av-rank:nth-child(odd){background:rgba(255,255,255,.06)}
+      .av-tit{font-size:15px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      .av-un{text-align:right;font-variant-numeric:tabular-nums;font-weight:800;font-size:24px}
+      .av-feed{display:grid;grid-template-columns:48px 44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 8px;border-radius:12px}
+      .av-feed .av-tit{font-size:14px;-webkit-line-clamp:1}
+      .av-mais{margin-top:8px;width:100%;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+      @container (min-width:900px){
+        .av-hero{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+        .av-baixo{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+      }
+      @container (max-width:520px){
+        .av-kpis{grid-template-columns:1fr 1fr}
+        .av-kpis>:last-child{grid-column:1/-1}
+        .av-feed{grid-template-columns:44px 40px minmax(0,1fr) auto}
+        .av-rank,.av-rank-h{grid-template-columns:24px 44px minmax(0,1fr) 64px}
+      }
+    `}</style>
+    <div ref={caixa} className="av" style={{borderRadius:cheia?0:24,minHeight:cheia?'100vh':'calc(100vh - var(--layout-topbar-h) - 48px)'}}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-        <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',minWidth:0}}>
           {cheia&&<div style={{background:'#fff',borderRadius:12,padding:'8px 12px'}}><Logo height={16}/></div>}
           <SeloAoVivo modo={tr.modo}/>
           <span style={{fontSize:13,color:'#E5D3F7'}}>{tr.modo==='off'?'Atualiza sozinho a cada 2 min':'Venda nova entra sozinha'}{dados?.hora?` · atualizado ${dados.hora}`:''}{loading?' · atualizando…':''}</span>
         </div>
-        <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
-          <span className="tab" style={{fontSize:'clamp(18px,2vw,30px)',fontWeight:800}}>{agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>
+        <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+          <span className="tab" style={{fontSize:24,fontWeight:800,marginRight:4}}>{agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>
           <button onClick={alternarSom} style={tvBtn} aria-pressed={somVenda}>{somVenda?'🔔 Som ligado':'🔕 Som desligado'}</button>
           <button onClick={()=>carregarRef.current()} style={tvBtn} disabled={loading}>↻ Atualizar</button>
           <button onClick={telaCheia} style={tvBtn}>{cheia?'✕ Sair da tela cheia':'⛶ Tela cheia'}</button>
@@ -7938,34 +7985,72 @@ function ViewAoVivo({contasAtivas,mentorado,uid}){
       {err&&<div style={{background:'rgba(255,89,14,.18)',border:'1px solid rgba(255,89,14,.5)',borderRadius:12,padding:'8px 12px',fontSize:14}}>Não consegui atualizar agora ({err}). Os números abaixo são da última atualização.</div>}
       {!dados&&!err&&<div style={{fontSize:22,color:'#E5D3F7'}}>Carregando as vendas de hoje…</div>}
       {dados&&<>
-        <div style={{display:'grid',gridTemplateColumns:'minmax(0,1.6fr) minmax(0,1fr)',gap:'clamp(12px,2vw,28px)',alignItems:'stretch'}} className="tv-grid">
-          <div style={{display:'flex',flexDirection:'column',gap:'clamp(12px,2vw,28px)',justifyContent:'space-between'}}>
-            {big('Faturamento de hoje',BRL(m.fat),`${NUM(m.pedidosDia)} pedidos · ${NUM(m.qtd)} unidades`,'clamp(44px,7vw,128px)')}
-            <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'clamp(10px,1.6vw,24px)'}}>
-              {big('Lucro',BRL(m.lucro),m.semCusto>0?'parcial: há vendas sem custo':'depois de custos e tarifas','clamp(22px,2.8vw,48px)')}
-              {big('Margem',PCT(m.margem),'sobre o faturamento','clamp(22px,2.8vw,48px)')}
-              {big('vs ontem nessa hora',varH==null?'—':`${varH>0?'+':''}${fmt1(varH)}%`,rt?.anteriorMesmaHora?`ontem: ${BRL(rt.anteriorMesmaHora.faturamento)}`:null,'clamp(22px,2.8vw,48px)')}
+        <div className="av-hero">
+          <div className="av-painel" style={{background:'transparent',border:'none',padding:0}}>
+            {rot('Faturamento de hoje')}
+            <div className="av-num av-fat" title={BRL(m.fat)}>{BRL(m.fat)}</div>
+            <div className="av-cap" style={{fontSize:16}}>{NUM(m.pedidosDia)} pedidos · {NUM(m.qtd)} unidades</div>
+            <div className="av-kpis">
+              <div className="av-kpi">{rot('Lucro')}<div className="av-num" title={BRL(m.lucro)}>{BRL(m.lucro)}</div><div className="av-cap">{m.semCusto>0?'parcial: há vendas sem custo':'depois de custos e tarifas'}</div></div>
+              <div className="av-kpi">{rot('Margem')}<div className="av-num">{PCT(m.margem)}</div><div className="av-cap">sobre o faturamento</div></div>
+              <div className="av-kpi">{rot('vs ontem nessa hora')}<div className="av-num">{varH==null?'—':`${varH>0?'+':''}${fmt1(varH)}%`}</div><div className="av-cap">{rt?.anteriorMesmaHora?`ontem: ${BRL(rt.anteriorMesmaHora.faturamento)}`:'sem comparação'}</div></div>
             </div>
           </div>
-          <div style={{background:'rgba(255,255,255,.96)',borderRadius:20,padding:'clamp(12px,1.6vw,24px)',color:'var(--text-strong)',display:'flex',flexDirection:'column',justifyContent:'center',gap:8}}>
+          <div style={{background:'rgba(255,255,255,.96)',borderRadius:18,padding:16,color:'var(--text-strong)',display:'flex',flexDirection:'column',justifyContent:'center',gap:8,minWidth:0}}>
             {mm&&mm.meta>0?<>
-              <div style={{fontSize:13,fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase',color:'var(--purple-400)'}}>Meta do mês</div>
-              <Velocimetro largura={420} pct={mm.pctRealizado||0} esperado={mm.metaAteOntem&&mm.meta?mm.metaAteOntem/mm.meta*100:null} previsao={mm.projecao!=null?mm.projecao/mm.meta*100:null}/>
-              <div className="tab" style={{textAlign:'center',fontSize:'clamp(14px,1.3vw,20px)'}}><b>{BRL(mm.realizado)}</b> de {BRL(mm.meta)}</div>
+              <div style={{fontSize:12,fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase',color:'var(--purple-400)'}}>Meta do mês</div>
+              <Velocimetro largura={380} pct={mm.pctRealizado||0} esperado={mm.metaAteOntem&&mm.meta?mm.metaAteOntem/mm.meta*100:null} previsao={mm.projecao!=null?mm.projecao/mm.meta*100:null}/>
+              <div className="tab" style={{textAlign:'center',fontSize:16}}><b>{BRL(mm.realizado)}</b> de {BRL(mm.meta)}</div>
             </>:<div style={{textAlign:'center',color:'var(--text-muted)'}}>Sem meta do mês definida</div>}
           </div>
         </div>
-        <div style={{background:'rgba(255,255,255,.08)',border:'1px solid rgba(255,255,255,.16)',borderRadius:20,padding:'clamp(12px,1.6vw,24px)',flex:1,minHeight:0}}>
-          <div style={{fontSize:'clamp(13px,1.1vw,16px)',color:'#CBA8EF',fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase',marginBottom:10}}>Vendas entrando</div>
-          {vendas.length===0&&<div style={{color:'#E5D3F7',fontSize:18}}>Nenhuma venda hoje ainda.</div>}
-          <div style={{display:'flex',flexDirection:'column',gap:8}}>
-            {vendas.map((p,i)=>(<div key={p.id} className="aovivo-linha" style={{display:'grid',gridTemplateColumns:'auto 56px minmax(0,1fr) auto auto',gap:14,alignItems:'center',
-              padding:'8px 10px',borderRadius:12,background:i===0?'rgba(255,255,255,.14)':'transparent'}}>
-              <span className="tab" style={{fontSize:'clamp(14px,1.2vw,18px)',color:'#E5D3F7',width:52}}>{hora(p.dataISO)}</span>
-              <Thumb src={p.foto} alt={p.titulo} size={48}/>
-              <span className="ell" style={{fontSize:'clamp(15px,1.4vw,22px)',fontWeight:600}}>{p.titulo}</span>
-              <span className="aovivo-conta" style={{fontSize:'clamp(12px,1vw,15px)',color:'#CBA8EF',fontWeight:700}}>{p.conta}</span>
-              <span className="tab" style={{fontSize:'clamp(16px,1.6vw,26px)',fontWeight:800}}>{BRL(p.valor)}</span>
+
+        <div>
+          {rot(`Faturamento por loja · ${lojas.length} ${lojas.length===1?'conta':'contas'}`)}
+          <div className="av-lojas">
+            {lojas.map(l=>{const pct=fatTotalLojas>0?l.fat/fatTotalLojas*100:0;return(
+              <div key={l.conta} className="av-loja">
+                <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'baseline'}}>
+                  <span className="ell" style={{fontSize:13,fontWeight:800,color:'var(--purple-500,#4F0188)'}}>{l.conta}</span>
+                  <span className="tab" style={{fontSize:12,fontWeight:700,color:'var(--text-muted)'}}>{fmt1(pct)}%</span>
+                </div>
+                <div className="av-num" style={{marginTop:4}} title={BRL(l.fat)}>{BRL(l.fat)}</div>
+                <div className="tab" style={{fontSize:12,color:'var(--text-muted)',marginTop:2}}>{NUM(l.pedidos)} pedidos · {NUM(l.un)} un</div>
+                <div className="av-barra"><span style={{width:`${Math.max(pct,l.fat>0?2:0)}%`}}/></div>
+              </div>);})}
+          </div>
+        </div>
+
+        <div className="av-baixo">
+          <div className="av-painel">
+            {rot('Ranking de produtos · hoje')}
+            {ranking.length===0?<div style={{color:'#E5D3F7',fontSize:16}}>Nenhuma venda hoje ainda.</div>:<>
+              <div className="av-rank-h"><span>#</span><span/><span>Produto</span><span style={{textAlign:'right'}}>Vendas (un)</span></div>
+              <div>
+                {rankVis.map((p,i)=>(<div key={p.k} className="av-rank">
+                  <span className="tab" style={{fontWeight:800,fontSize:16,color:i<3?'#FF590E':'#CBA8EF'}}>{i+1}º</span>
+                  <Thumb src={p.foto} alt={p.titulo} size={48}/>
+                  <div style={{minWidth:0}}>
+                    <div className="av-tit">{p.titulo}</div>
+                    <div style={{fontSize:12,color:'#CBA8EF',marginTop:2,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{[...p.contas].join(' · ')}</div>
+                  </div>
+                  <span className="av-un">{NUM(p.un)}</span>
+                </div>))}
+              </div>
+              {ranking.length>5&&<button className="av-mais" onClick={()=>setRankAberto(v=>!v)}>{rankAberto?'Mostrar só os 5 primeiros':`Ver todos os ${ranking.length} produtos`}</button>}
+            </>}
+          </div>
+          <div className="av-painel">
+            {rot('Vendas entrando')}
+            {vendas.length===0&&<div style={{color:'#E5D3F7',fontSize:16}}>Nenhuma venda hoje ainda.</div>}
+            {vendas.map((p,i)=>(<div key={p.id} className="av-feed" style={{background:i===0?'rgba(255,255,255,.14)':'transparent'}}>
+              <span className="tab" style={{fontSize:14,color:'#E5D3F7'}}>{hora(p.dataISO)}</span>
+              <Thumb src={p.foto} alt={p.titulo} size={40}/>
+              <div style={{minWidth:0}}>
+                <div className="av-tit">{p.titulo}</div>
+                <div style={{fontSize:12,color:'#CBA8EF'}}>{p.conta}{Number(p.qtde)>1?` · ${p.qtde} un`:''}</div>
+              </div>
+              <span className="tab" style={{fontSize:17,fontWeight:800,whiteSpace:'nowrap'}}>{BRL(p.valor)}</span>
             </div>))}
           </div>
         </div>
