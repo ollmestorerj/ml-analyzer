@@ -2568,11 +2568,16 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
     if(!onAtualizarAnuncios){onRefresh();return;}
     setSync(v=>({loading:true,resumo:automatico?v.resumo:null,erro:''}));
     try{
-      const {anuncios:lista,hora}=await onAtualizarAnuncios();
+      const {anuncios:lista,hora,falhas=[],contas=[],usadas=[]}=await onAtualizarAnuncios();
       const porConta={};
-      lista.forEach(a=>{const k=a.conta||'Conta';const r=porConta[k]||(porConta[k]={conta:k,total:0,ativos:0,pausados:0,semCusto:0});
-        r.total++;if(a.status==='active')r.ativos++;else r.pausados++;if(!(a.custo>0))r.semCusto++;});
-      setSync({loading:false,resumo:Object.values(porConta),erro:'',hora,automatico});
+      const linha=k=>porConta[k]||(porConta[k]={conta:k,total:0,ativos:0,pausados:0,semCusto:0});
+      // Toda conta conectada aparece no resumo, mesmo sem anúncio ou com erro
+      contas.forEach(c=>{const r=linha(c.nickname||c.id);if(!c.ativa)r.desligada=true;});
+      lista.forEach(a=>{const r=linha(a.conta||'Conta');
+        r.total++;if(a.status==='active')r.ativos++;else r.pausados++;if(!(a.custo>0))r.semCusto++;if(a._copia)r.copia=true;});
+      falhas.forEach(f=>{const r=linha(f.conta);r.erro=f.erro;});
+      const resumo=Object.values(porConta).sort((x,y)=>(y.erro?1:0)-(x.erro?1:0));
+      setSync({loading:false,resumo,erro:'',hora,automatico,temFalha:resumo.some(r=>r.erro)});
     }catch(e){
       setSync({loading:false,resumo:null,erro:'Não consegui conferir os anúncios no Mercado Livre: '+(e.message||'falha')});
     }
@@ -2782,13 +2787,15 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
       )}
       {sync.resumo&&(
         <div style={{marginBottom:'var(--layout-grid-gap)'}}>
-          <Note tone="success" icon="check-circle-2">
+          <Note tone={sync.temFalha?'warning':'success'} icon={sync.temFalha?'alert-triangle':'check-circle-2'}>
             {sync.hora&&<span>Lista conferida com o Mercado Livre às {sync.hora}{sync.loading?' (conferindo de novo…)':''} — </span>}
             {sync.resumo.map((r,i)=>(
               <span key={i}>
                 {i>0&&' · '}
                 <strong>{r.conta}</strong>{r.erro
-                  ? `: ${r.erro}`
+                  ? <span style={{color:'var(--status-danger-fg)'}}>: não consegui ler no Mercado Livre ({r.erro}){r.copia?` — mostrando a última lista guardada (${r.total})`:''}. Se continuar, reconecte a conta em Contas.</span>
+                  : r.desligada&&!r.total
+                  ? ': conta desligada em Contas (não conferida)'
                   : `: ${r.total} anúncios (${r.ativos} ativos, ${r.pausados} pausados)${r.semCusto>0?` — ${r.semCusto} sem custo`:''}`}
               </span>
             ))}
@@ -8058,10 +8065,19 @@ function AppLogado({user,erroConexao}){
   // Anuncios conferidos direto no Mercado Livre (ignora a copia guardada, que
   // so atualiza de madrugada). Troca so a lista de anuncios; o resto do periodo fica.
   async function atualizarAnunciosAoVivo(){
-    const r=await callLongo('mlGetDados',{periodo:'hoje',intervalo:null,contas:contasAtivas.length?contasAtivas:null,comoUid:mentorado?.uid||null,aoVivo:true},150);
+    // Confere TODAS as contas ligadas (não só as marcadas no filtro do topo):
+    // anúncio ativo de qualquer conta tem que aparecer aqui.
+    const ligadas=(dados?.contas||[]).filter(c=>c.ativa).map(c=>String(c.id));
+    const r=await callLongo('mlGetDados',{periodo:'hoje',intervalo:null,contas:ligadas.length?ligadas:(contasAtivas.length?contasAtivas:null),comoUid:mentorado?.uid||null,aoVivo:true},150);
     const hora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-    setDados(d=>d?{...d,anuncios:r.anuncios||[],_anunciosAoVivo:hora,_anunciosChave:chaveDados()}:d);
-    return {anuncios:r.anuncios||[],hora};
+    const usadas=r.contasUsadas||[];
+    const okIds=new Set(usadas.map(u=>String(u.id))),okNomes=new Set(usadas.map(u=>String(u.nickname)));
+    const falhas=r.falhas||[];
+    // Conta que falhou no ML: mantém a lista que já tínhamos dela, em vez de sumir com tudo
+    const manter=(dados?.anuncios||[]).filter(a=>!okIds.has(String(a.contaId||''))&&!okNomes.has(String(a.conta||''))&&falhas.some(f=>f.conta===a.conta)).map(a=>({...a,_copia:true}));
+    const lista=[...(r.anuncios||[]),...manter];
+    setDados(d=>d?{...d,anuncios:lista,_anunciosAoVivo:hora,_anunciosChave:chaveDados()}:d);
+    return {anuncios:lista,hora,falhas,contas:r.contas||dados?.contas||[],usadas};
   }
   // Com numeros guardados deste periodo na tela, nao esconde nada enquanto atualiza
   const telaCarregando=loading&&!(dados&&dados._chave===chaveDados());
