@@ -3,27 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#100D14">
-<title>PREP REAL</title>
+<meta name="theme-color" content="#111111">
+<title>Prep Box</title>
+<link rel="icon" type="image/png" sizes="32x32" href="prepbox-32.png">
+<link rel="apple-touch-icon" href="prepbox-180.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-functions-compat.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 :root{
-  --page:#F6F7F9;--card:#FFFFFF;--sunken:#F4F5F7;--nav:#100D14;
-  --ink:#111111;--body:#2A2733;--muted:#625D6E;--subtle:#6E687B;
-  --line:#E2E0E8;--line-soft:#EDECF1;
-  --orange:#FF590E;--orange-d:#E04700;
+  /* Prep Box: preto, amarelo e branco (mesma identidade da landing) */
+  --page:#FAFAF7;--card:#FFFFFF;--sunken:#F4F4EF;--nav:#111111;
+  --ink:#111111;--body:#3F3F3A;--muted:#5E5E57;--subtle:#6B6B63;
+  --line:#E7E6DF;--line-soft:#EFEEE8;
+  --orange:#FFC400;--orange-d:#111111;--amarelo-soft:#FFF4C7;
   --ok-bg:#E6F7F0;--ok-fg:#075F41;--ok:#0E9F6E;
   --warn-bg:#FFF6E5;--warn-fg:#8F6000;
   --bad-bg:#FDECEE;--bad-fg:#84131F;--bad:#D32137;
   --neu-bg:#EDECF1;--neu-fg:#5C5769;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--page);color:var(--body);font-family:Manrope,'Segoe UI',system-ui,sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--page);color:var(--body);font-family:Inter,'Segoe UI',system-ui,sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
 button{font:inherit;cursor:pointer}
 .tab{font-variant-numeric:tabular-nums}
 .mono{font-family:'JetBrains Mono',Menlo,Consolas,monospace}
@@ -59,7 +62,7 @@ h2{margin:0;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:u
 .quadro tbody th i{width:12px;height:12px;border-radius:50%;display:inline-block}
 .quadro td button{width:100%;min-height:48px;border:0;background:transparent;font-size:20px;font-weight:800;color:var(--ink)}
 .quadro td button.zero{color:#C9C5D2;font-weight:600;font-size:16px}
-.quadro td button.sel,.quadro tbody th button.sel{background:#FFF3EC;box-shadow:inset 0 0 0 2px var(--orange)}
+.quadro td button.sel,.quadro tbody th button.sel{background:#FFF4C7;box-shadow:inset 0 0 0 2px var(--orange)}
 .quadro tbody th button{border:0;background:transparent;padding:0;width:100%;text-align:left;min-height:28px}
 .quadro tfoot td{font-size:12px;font-weight:800;color:var(--muted);padding:8px 4px;background:var(--sunken)}
 .quadro .col-bad{color:var(--bad-fg)}
@@ -107,11 +110,11 @@ h2{margin:0;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:u
 .menu button:hover{color:#fff}
 .menu .ct{display:none}
 .menu button{position:relative}
-.menu .badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--orange);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-left:auto}
+.menu .badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--orange);color:#111111;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-left:auto}
 @media (max-width:1023px){.menu .badge{position:absolute;top:4px;right:calc(50% - 22px);margin:0}}
 .menu-sep{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);padding:16px 12px 6px}
 .marca{display:flex;align-items:center;gap:10px;padding:4px 6px 18px}
-.logo{width:36px;height:36px;border-radius:10px;background:var(--orange);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:none}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--orange);color:#111111;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:none}
 .marca-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
 .marca-txt b{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .marca-txt small{font-size:12px;color:rgba(255,255,255,.55);font-weight:600}
@@ -203,7 +206,7 @@ details.mais>div button:hover{background:var(--sunken)}
 .secao .corpo-sec{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
 .lote{border-radius:10px;background:var(--sunken);overflow:hidden}
 .lote.atr{box-shadow:inset 0 0 0 2px var(--bad);background:#FFF7F8}
-.lote.grupo{background:#FFF3EC}
+.lote.grupo{background:#FFF4C7}
 .lote-l{display:flex;align-items:center;gap:10px;padding:10px}
 .lote-l .qtd{flex:none;min-width:40px;font-size:20px;font-weight:800;color:var(--ink);line-height:1}
 .lote-l .info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;border:0;background:none;text-align:left;padding:0}
@@ -230,7 +233,7 @@ details.mais>div button:hover{background:var(--sunken)}
 #exec .ex-passos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #exec .ex-passo{padding:10px 4px;border-radius:8px;background:var(--sunken);color:var(--muted);font-size:13px;font-weight:800;text-align:center}
 #exec .ex-passo.feito{background:var(--ok-bg);color:var(--ok-fg)}
-#exec .ex-passo.agora{background:#FFF3EC;color:#B53900;box-shadow:inset 0 0 0 2px var(--orange)}
+#exec .ex-passo.agora{background:#FFF4C7;color:#111111;box-shadow:inset 0 0 0 2px var(--orange)}
 #exec .ex-instr{font-size:17px;font-weight:700;color:var(--ink);text-align:center;line-height:1.4}
 #exec .ex-main{min-height:64px;font-size:19px}
 #exec form{display:flex;gap:8px}
@@ -243,19 +246,30 @@ details.mais>div button:hover{background:var(--sunken)}
 .foto-grande{max-width:100%;max-height:70vh;border-radius:8px}
 
 .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--nav)}
-.login form{width:100%;max-width:360px;background:#1A1820;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px;color:#fff}
+.login form{width:100%;max-width:360px;background:#1B1B1B;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px;color:#fff}
 .login h1{margin:0;font-size:24px}
 .login label{font-size:14px;font-weight:700;color:rgba(255,255,255,.85);display:flex;flex-direction:column;gap:6px}
-.login input{height:50px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#100D14;color:#fff;padding:0 12px;font:inherit}
+.login input{height:50px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#111111;color:#fff;padding:0 12px;font:inherit}
 .login .erro{background:rgba(211,33,55,.18);color:#FF8A98;padding:10px 12px;border-radius:8px;font-size:14px}
+
+/* Prep Box */
+h1,h2,.top h1{font-family:'Space Grotesk',Inter,sans-serif}
+.pb-logo{display:inline-flex;align-items:center;line-height:0}
+.pb-logo svg{height:100%;width:auto;display:block}
+.btn.pri{background:#111111;color:#fff}
+.btn.pri:hover:not(:disabled){background:#2a2a2a}
+.login .btn.pri{background:#FFC400;color:#111111}
+.login .btn.pri:hover:not(:disabled){background:#FFD84D}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
 <body>
 
 <div id="tela-login" class="login oculto">
   <form id="form-login">
-    <span class="logo" aria-hidden="true">P</span>
-    <h1 class="nome-sis">PREP REAL</h1>
+    <span class="pb-logo" data-tema="escuro" style="height:46px;align-self:flex-start"></span>
+    <h1 class="sr-only nome-sis">Prep Box</h1>
+    <span style="font-size:13px;font-weight:600;color:rgba(255,255,255,.7);margin-top:-4px">Galpão · acesso da equipe</span>
     <label>E-mail<input id="l-email" type="email" autocomplete="username" required></label>
     <label>Senha<input id="l-senha" type="password" autocomplete="current-password" required></label>
     <div id="l-erro" class="erro oculto"></div>
@@ -277,7 +291,7 @@ details.mais>div button:hover{background:var(--sunken)}
 
 <div id="tela-app" class="oculto app">
   <aside class="lateral">
-    <div class="marca"><span class="logo" aria-hidden="true">P</span><span class="marca-txt"><b class="nome-sis">PREP REAL</b><small>Galpão</small></span></div>
+    <div class="marca" style="flex-direction:column;align-items:flex-start;gap:4px"><span class="pb-logo" data-tema="escuro" style="height:38px"></span><span class="marca-txt"><b class="nome-sis sr-only">Prep Box</b><small>Galpão</small></span></div>
     <nav class="menu" aria-label="Seções">
       <button type="button" id="m-fila" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.5-6.9A2 2 0 0016.8 4H7.2a2 2 0 00-1.7 1.1z"/></svg><span class="lg">Fila do dia</span><span class="ct">Fila</span></button>
       <button type="button" id="m-pend"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span class="lg">Pendências do cliente</span><span class="ct">Pendências</span><span class="badge oculto" id="pend-n">0</span></button>
@@ -295,7 +309,7 @@ details.mais>div button:hover{background:var(--sunken)}
   </aside>
   <div class="conteudo">
   <header class="top">
-    <b class="marca-cel nome-sis">PREP REAL</b>
+    <span class="marca-cel pb-logo" data-tema="escuro" style="height:26px;flex:none"></span>
     <h1 id="t-titulo">Fila do dia</h1>
     <span class="agora" id="agora"></span>
     <button class="icone" id="b-atualizar" type="button" aria-label="Buscar vendas novas">
@@ -321,7 +335,7 @@ details.mais>div button:hover{background:var(--sunken)}
     <section id="v-equipe" class="oculto" style="display:flex;flex-direction:column;gap:12px">
       <form id="form-func" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px" autocomplete="off">
         <h2>Criar login de funcionário</h2>
-        <span style="font-size:13px;color:var(--muted)">O funcionário só entra no PREP REAL. Não vê o ML Analyzer nem números de venda.</span>
+        <span style="font-size:13px;color:var(--muted)">O funcionário só entra no Prep Box. Não vê o ML Analyzer nem números de venda.</span>
         <div class="hist-filtros">
           <input id="f-nome" placeholder="Nome" aria-label="Nome" style="flex:1 1 160px">
           <input id="f-email" type="email" placeholder="E-mail" aria-label="E-mail" style="flex:1 1 220px">
@@ -401,9 +415,18 @@ details.mais>div button:hover{background:var(--sunken)}
 
 <script>
 // Nome do sistema: troque aqui e muda em todas as telas
-const NOME_SISTEMA='PREP REAL';
+const NOME_SISTEMA='Prep Box';
 document.querySelectorAll('.nome-sis').forEach(e=>{e.textContent=NOME_SISTEMA;});
-document.querySelectorAll('.logo').forEach(e=>{e.textContent=NOME_SISTEMA.trim()[0].toUpperCase();});
+/* Marca Prep Box: logo em SVG (tema 'claro' = fundo claro; 'escuro' = fundo preto) */
+const PB_TEXTO="<path d=\"M75.259912109375 256.0V117.499951171875H95.440234375V131.5298095703125H98.620263671875Q102.30024414062501 124.95986328125 110.09520263671875 119.8299072265625Q117.8901611328125 114.699951171875 132.20009765625002 114.699951171875Q144.55007324218752 114.699951171875 154.89006347656252 120.6699462890625Q165.2300537109375 126.63994140624999 171.46505126953127 137.96994628906248Q177.700048828125 149.299951171875 177.700048828125 165.2899658203125V168.2099853515625Q177.700048828125 184.1300048828125 171.500048828125 195.49500732421876Q165.300048828125 206.860009765625 154.96005859375 212.8300048828125Q144.620068359375 218.8 132.20009765625002 218.8Q122.64013671875 218.8 116.0501708984375 216.42001953125Q109.460205078125 214.0400390625 105.4102294921875 210.28507080078126Q101.36025390625 206.5301025390625 99.020263671875 202.64013671875H95.840234375V256.0ZM126.27998046875 200.7197265625Q139.75986328125 200.7197265625 148.3697998046875 192.13480224609376Q156.979736328125 183.5498779296875 156.979736328125 167.67998046875V165.819970703125Q156.979736328125 149.9500732421875 148.30479736328124 141.36514892578126Q139.6298583984375 132.780224609375 126.27998046875 132.780224609375Q113.00009765625 132.780224609375 104.2901611328125 141.36514892578126Q95.580224609375 149.9500732421875 95.580224609375 165.819970703125V167.67998046875Q95.580224609375 183.5498779296875 104.2901611328125 192.13480224609376Q113.00009765625 200.7197265625 126.27998046875 200.7197265625Z\"/><path d=\"M197.459912109375 216.0V117.499951171875H217.64023437500003V129.0499267578125H220.820263671875Q223.23024902343752 122.83994140624999 228.47023925781252 119.96994628906249Q233.71022949218752 117.09995117187499 241.56015625000003 117.09995117187499H253.3501708984375V135.580224609375H240.81018066406253Q230.72021484375003 135.580224609375 224.38022460937503 141.06519775390626Q218.040234375 146.5501708984375 218.040234375 158.060107421875V216.0Z\"/><path d=\"M313.919921875 218.8Q299.0499267578125 218.8 287.819921875 212.5Q276.5899169921875 206.2 270.3249145507813 194.73499755859376Q264.05991210937503 183.2699951171875 264.05991210937503 167.9499755859375V165.5499755859375Q264.05991210937503 150.1599609375 270.259912109375 138.72995605468748Q276.459912109375 127.299951171875 287.5549194335938 120.999951171875Q298.6499267578125 114.699951171875 313.1699462890625 114.699951171875Q327.41997070312505 114.699951171875 338.1149780273438 120.91997070312499Q348.80998535156255 127.13999023437499 354.80998535156255 138.360009765625Q360.80998535156255 149.580029296875 360.80998535156255 164.6400390625V172.4700927734375H284.90024414062503Q285.3702392578125 185.4698974609375 293.72515869140625 193.09481201171874Q302.080078125 200.7197265625 314.43994140625 200.7197265625Q326.0898681640625 200.7197265625 331.9648071289063 195.559765625Q337.83974609375 190.3998046875 340.9297119140625 183.6098876953125L358.09995117187503 192.3100341796875Q355.22995605468753 198.0 349.9299560546875 204.1699951171875Q344.6299560546875 210.339990234375 335.9699462890625 214.5699951171875Q327.3099365234375 218.8 313.919921875 218.8ZM285.100244140625 156.6098876953125H339.899658203125Q339.09965820312505 145.4900634765625 331.8447387695313 139.13514404296876Q324.58981933593753 132.780224609375 313.03994140625 132.780224609375Q301.300048828125 132.780224609375 294.04013671875 139.13514404296876Q286.780224609375 145.4900634765625 285.100244140625 156.6098876953125Z\"/><path d=\"M379.65991210937506 256.0V117.499951171875H399.840234375V131.5298095703125H403.02026367187506Q406.70024414062505 124.95986328125 414.4952026367188 119.8299072265625Q422.29016113281256 114.699951171875 436.60009765625006 114.699951171875Q448.95007324218756 114.699951171875 459.2900634765625 120.6699462890625Q469.63005371093755 126.63994140624999 475.8650512695313 137.96994628906248Q482.10004882812507 149.299951171875 482.10004882812507 165.2899658203125V168.2099853515625Q482.10004882812507 184.1300048828125 475.900048828125 195.49500732421876Q469.70004882812503 206.860009765625 459.36005859375007 212.8300048828125Q449.02006835937505 218.8 436.60009765625006 218.8Q427.04013671875003 218.8 420.45017089843753 216.42001953125Q413.86020507812503 214.0400390625 409.81022949218755 210.28507080078126Q405.76025390625006 206.5301025390625 403.42026367187503 202.64013671875H400.24023437500006V256.0ZM430.67998046875005 200.7197265625Q444.15986328125007 200.7197265625 452.7697998046875 192.13480224609376Q461.37973632812503 183.5498779296875 461.37973632812503 167.67998046875V165.819970703125Q461.37973632812503 149.9500732421875 452.7047973632813 141.36514892578126Q444.02985839843757 132.780224609375 430.67998046875005 132.780224609375Q417.40009765625007 132.780224609375 408.6901611328126 141.36514892578126Q399.98022460937506 149.9500732421875 399.98022460937506 165.819970703125V167.67998046875Q399.98022460937506 183.5498779296875 408.6901611328126 192.13480224609376Q417.40009765625007 200.7197265625 430.67998046875005 200.7197265625Z\"/><path d=\"M560.2 218.8Q546.8000000000001 218.8 539.6 214.2Q532.4 209.6 529.0 204.0H525.4V216.0H500.6V76.0H525.8000000000001V128.2H529.4Q531.6 124.6 535.3 121.39999999999999Q539.0 118.19999999999999 545.1 116.1Q551.2 114.0 560.2 114.0Q572.2 114.0 582.4000000000001 119.9Q592.6 125.8 598.8 137.2Q605.0 148.6 605.0 164.8V168.0Q605.0 184.2 598.8 195.6Q592.6 207.0 582.4000000000001 212.9Q572.2 218.8 560.2 218.8ZM552.6 196.8Q564.2 196.8 572.0 189.3Q579.8000000000001 181.8 579.8000000000001 167.4V165.4Q579.8000000000001 151.0 572.1000000000001 143.5Q564.4000000000001 136.0 552.6 136.0Q541.0 136.0 533.2 143.5Q525.4 151.0 525.4 165.4V167.4Q525.4 181.8 533.2 189.3Q541.0 196.8 552.6 196.8Z\"/><path d=\"M755.6400000000001 216.0 791.6400000000001 166.0 756.0400000000001 116.8H785.24L807.84 149.8H811.44L834.0400000000001 116.8H863.24L827.6400000000001 166.0L863.6400000000001 216.0H834.0400000000001L811.44 182.6H807.84L785.24 216.0Z\"/>";
+const PB_CAIXA="<g transform=\"translate(612.20,82.88) scale(1.2800)\"><defs><clipPath id=\"__ID__\"><path d=\"M57.2 8.6 L87.8 23.9 Q95 27.5 95 35.5 L95 74.5 Q95 82.5 87.8 86.1 L57.2 101.4 Q50 105 42.8 101.4 L12.2 86.1 Q5 82.5 5 74.5 L5 35.5 Q5 27.5 12.2 23.9 L42.8 8.6 Q50 5 57.2 8.6 Z\"/></clipPath></defs><g clip-path=\"url(#__ID__)\">\n<polygon points=\"50,5 95,27.5 50,50 5,27.5\" fill=\"#FFD84D\"/><polygon points=\"5,27.5 50,50 50,105 5,82.5\" fill=\"#FFC400\"/>\n<polygon points=\"50,50 95,27.5 95,82.5 50,105\" fill=\"#E0A800\"/>\n<polygon points=\"69.5,14.75 75.5,17.75 30.5,40.25 24.5,37.25\" fill=\"#111111\"/><polygon points=\"24.5,37.25 30.5,40.25 30.5,95.25 24.5,92.25\" fill=\"#111111\"/></g>";
+const PB_CART="<polygon points=\"72,78 104,78 98,96 76,96\" fill=\"__HALO__\"/><path d=\"M62 70 H70 L76 96 H98 L104 78 H72\" fill=\"none\" stroke=\"__HALO__\" stroke-width=\"15\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"79\" cy=\"105\" r=\"4.5\" fill=\"__HALO__\" stroke=\"__HALO__\" stroke-width=\"10\"/><circle cx=\"95\" cy=\"105\" r=\"4.5\" fill=\"__HALO__\" stroke=\"__HALO__\" stroke-width=\"10\"/><path d=\"M62 70 H70 L76 96 H98 L104 78 H72\" fill=\"none\" stroke=\"__TRACO__\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"79\" cy=\"105\" r=\"4.5\" fill=\"__TRACO__\" stroke=\"__TRACO__\" stroke-width=\"2\"/><circle cx=\"95\" cy=\"105\" r=\"4.5\" fill=\"__TRACO__\" stroke=\"__TRACO__\" stroke-width=\"2\"/></g>";
+let pbN=0;
+function pbLogo(tema,soIcone){const id='pbc'+(++pbN),esc=tema==='escuro';
+  const ic=PB_CAIXA.replace(/__ID__/g,id)+PB_CART.replace(/__HALO__/g,esc?'#111111':'#FFFFFF').replace(/__TRACO__/g,esc?'#FFFFFF':'#111111');
+  if(soIcone)return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="612 82 140 160" role="img" aria-label="Prep Box">${ic}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 70 800 192" role="img" aria-label="Prep Box"><g fill="${esc?'#FFFFFF':'#111111'}">${PB_TEXTO}</g>${ic}</svg>`;}
+document.querySelectorAll('.pb-logo').forEach(e=>{e.innerHTML=pbLogo(e.dataset.tema||'claro',e.dataset.icone==='1');});
 firebase.initializeApp({apiKey:"AIzaSyAv4knEI4IgKH6fRpr_3BuiuijvP2Ul2ms",authDomain:"calculadora-real-ecom.firebaseapp.com",projectId:"calculadora-real-ecom",storageBucket:"calculadora-real-ecom.firebasestorage.app",messagingSenderId:"845239286688",appId:"1:845239286688:web:71018a44cabee0025842c5"});
 const auth=firebase.auth();
 const fns=firebase.app().functions('southamerica-east1');
@@ -916,7 +939,7 @@ async function abrirFatura(){
       <label>Cliente<select id="ft-cli"></select></label>
       <label style="flex:0 1 180px">Mês<input id="ft-mes" type="month" value="${esc(ftEstado.mes)}"></label>
     </div>
-    <span style="font-size:13px;color:var(--muted)">Mensalidade vence no dia de cada cliente. O uso (envios, Full) fecha por quinzena: dias 1 a 15 vence dia 16; dia 16 ao fim do mês vence dia 1 do mês seguinte. <a href="cliente.html" target="_blank" rel="noopener" style="color:var(--orange-d);font-weight:800">Ver como o cliente vê ↗</a></span></div>
+    <span style="font-size:13px;color:var(--muted)">Cobrança por quinzena: dias 1 a 15 vence dia 15; dia 16 ao fim do mês vence no último dia. A mensalidade entra junto na quinzena do vencimento do cliente (dia 15 ou dia 30). <a href="cliente.html" target="_blank" rel="noopener" style="color:var(--orange-d);font-weight:800">Ver como o cliente vê ↗</a></span></div>
     <div id="ft-res"><div class="vazio">Calculando…</div></div>`;
   opcoesClientes($('ft-cli'),ftEstado.contaId);
   $('ft-cli').onchange=e=>{ftEstado.contaId=e.target.value;carregarFatura();};
@@ -964,9 +987,10 @@ function htmlCobranca(c,admin,online){
     ${c.linhas.length?`<details><summary style="font-size:13px;font-weight:800;cursor:pointer;min-height:28px">O que foi cobrado (${c.linhas.length} ${c.linhas.length===1?'item':'itens'})</summary>
       <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px">${c.linhas.map(l=>`<tr><td style="padding:6px 0;border-bottom:1px solid var(--line-soft)">${esc(l.nome)}</td><td class="tab" style="text-align:right;border-bottom:1px solid var(--line-soft)">${l.qtd} × ${brl(l.unit)}</td><td class="tab" style="text-align:right;font-weight:800;border-bottom:1px solid var(--line-soft)">${brl(l.total)}</td></tr>`).join('')}</table>
       </details>`:'<span style="font-size:13px;color:var(--muted)">Nada cobrado ainda.</span>'}
+    ${(c.previstos||0)>0&&!pg?`<div style="font-size:12px;color:var(--warn-fg)">Inclui ${c.previstos} envio${c.previstos>1?'s':''} previsto${c.previstos>1?'s':''} (já na fila para sair até ${dataBR(c.ate)}). Se algum não sair, sai da conta sozinho.</div>`:''}
     ${(c.full||[]).length?`<div style="display:flex;flex-direction:column;gap:4px">${c.full.map(x=>`<div style="font-size:13px;color:var(--body);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span><b>Full ${dataBR(x.dataFull).slice(0,5)}</b> · ${x.etiquetas} etiquetas · ${x.envioPorNos?`frete ${brl(x.valorEnvio||0)}${x.volumes?` (${x.volumes} vol.)`:''}`:'<span style="color:var(--warn-fg);font-weight:700">sem frete</span>'}</span>
-      ${admin&&!pg&&!x.envioPorNos?`<button type="button" class="btn" data-fullfrete="${esc(x.id)}" data-conta="${esc(c.contaId)}" style="min-height:32px;font-size:12px;padding:0 10px">Nós levamos? Cobrar frete</button>`:''}</div>`).join('')}</div>`:''}
+      <span><b>Full ${dataBR(x.dataFull).slice(0,5)}</b> · ${x.etiquetas} etiquetas · ${x.envioPorNos?(x.volumesTam?`redespacho ${textoVolumes(x.volumesTam)}`:`frete ${brl(x.valorEnvio||0)}${x.volumes?` (${x.volumes} vol.)`:''}`):'<span style="color:var(--warn-fg);font-weight:700">sem redespacho</span>'}</span>
+      ${admin&&!pg&&!x.envioPorNos?`<button type="button" class="btn" data-fullfrete="${esc(x.id)}" data-conta="${esc(c.contaId)}" style="min-height:32px;font-size:12px;padding:0 10px">Nós levamos? Cobrar redespacho</button>`:''}</div>`).join('')}</div>`:''}
     ${admin&&(c.avisos||[]).length?`<div style="font-size:12px;color:var(--muted)">WhatsApp: ${c.avisos.slice(-3).map(a=>`${a.tipo==='link'?'link do cartão':'cobrança'} ${a.telefone==='copiado e colado'?'mandada por vocês':'enviada'} ${new Date(a.em).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`).join(' · ')}</div>`:''}
     ${admin&&!pg&&c.valor>0?`<div class="lin"><button class="btn pri" type="button" data-pagar="${esc(c.id)}">Registrar pagamento</button>
       <button class="btn" type="button" data-zap="escolha" data-id="${esc(c.id)}" ${c.situacao==='em_andamento'?'title="A quinzena ainda está contando: o valor pode subir"':''}>Cobrar no WhatsApp</button>
@@ -977,24 +1001,23 @@ function htmlCobranca(c,admin,online){
 function desenharCobrancas(alvo,f){
   const cs=f.cobrancas||[], atr=f.atrasadas||[];
   alvo.innerHTML=`<form class="cad" id="ft-venc" autocomplete="off" style="margin-bottom:12px"><div class="lin" style="align-items:flex-end">
-      <label style="flex:0 1 190px">Vencimento da mensalidade<input id="ft-venc-dia" type="number" min="1" max="31" inputmode="numeric" placeholder="dia" value="${f.vencimentoDia||''}"></label>
+      <label style="flex:0 1 250px">Vencimento (mensalidade entra junto)<select id="ft-venc-dia"><option value="15" ${Number(f.vencimentoDia||15)<=15?'selected':''}>Dia 15 · na 1ª quinzena</option><option value="30" ${Number(f.vencimentoDia)>15?'selected':''}>Dia 30 · na 2ª quinzena</option></select></label>
       <label style="flex:0 1 190px">Cobrar a partir de<input id="ft-desde" type="month" value="${esc(f.cobrancaDesde||'')}"></label>
       <label style="flex:0 1 210px">WhatsApp do cliente<input id="ft-zap" inputmode="tel" placeholder="${esc(f.whatsappDoCadastro?fone(f.whatsappDoCadastro)+' (do cadastro)':'DDD + número')}" value="${esc(f.whatsapp?fone(f.whatsapp):'')}"></label>
       <button class="btn" type="submit" id="ft-venc-btn">Salvar</button>
-      <span style="font-size:12px;color:var(--muted);flex:1 1 200px">${f.vencimentoDia?'':'<b style="color:var(--warn-fg)">Sem dia definido: usando dia 15.</b> '}Antes do mês de início não gera cobrança.</span></div>
+      <span style="font-size:12px;color:var(--muted);flex:1 1 200px">${f.vencimentoDia?'':'<b style="color:var(--warn-fg)">Sem dia escolhido: usando dia 15.</b> '}Dia 30 = último dia do mês (28/29 em fevereiro, 31 quando tiver). Antes do mês de início não gera cobrança.</span></div>
       <div class="lin" style="align-items:flex-end;margin-top:4px">
         <label style="flex:1 1 260px">Grupo do WhatsApp do cliente<select id="ft-grupo"><option value="">${f.grupo?esc(f.grupo.nome||f.grupo.id):'— sem grupo —'}</option></select></label>
         <button class="btn" type="button" id="ft-grupos">Buscar grupos</button>
         <label style="flex:1 1 260px;flex-direction:row;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="ft-auto" ${f.cobrancaAuto!==false?'checked':''} style="width:20px;height:20px;min-height:0">Cobrança automática no grupo</label>
       </div>
-      <span style="font-size:12px;color:var(--muted)">${f.grupo?`Grupo: <b>${esc(f.grupo.nome||f.grupo.id)}</b>. `:''}Automático às 9h: manda no vencimento e lembra todo dia até pagar; quando paga, avisa no grupo. O mesmo grupo vai receber os avisos de envio e NF. ${f.grupo?'<button type="button" id="ft-previa" style="border:0;background:none;color:var(--orange-d);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:0">Ver o que sairia hoje</button>':''}</span>
+      <span style="font-size:12px;color:var(--muted)">${f.grupo?`Grupo: <b>${esc(f.grupo.nome||f.grupo.id)}</b>. `:''}Automático às 9h: na véspera do vencimento manda a fatura discriminada, já contando os envios que estão na fila para sair até o dia do vencimento; depois de vencida, lembra todo dia até pagar; quando paga, avisa no grupo. O mesmo grupo vai receber os avisos de envio e NF. ${f.grupo?'<button type="button" id="ft-previa" style="border:0;background:none;color:var(--orange-d);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:0">Ver o que sairia hoje</button>':''}</span>
     </form>
     ${f.contaPropria?'<div class="alerta" style="background:var(--sunken);color:var(--body);margin-bottom:8px">Esta é uma conta sua: os pacotes passam pela fila do prep normalmente, mas não geram cobrança.</div>':''}
     ${!f.valoresDefinidos?'<div class="alerta" style="background:var(--warn-bg);color:var(--warn-fg);margin-bottom:8px">A tabela de preços está com os valores iniciais. Confira em Tabela de preços.</div>':''}
     ${atr.length?`<div class="cad" style="border:2px solid var(--bad);background:#FFF7F8;margin-bottom:12px;gap:8px"><h2 style="color:var(--bad-fg)">De meses anteriores, não pago · ${brl(atr.reduce((s,c)=>s+c.valor,0))}</h2>${atr.map(c=>htmlCobranca(c,true,f.pagamentoOnline)).join('')}</div>`:''}
     <div style="display:flex;flex-direction:column;gap:10px">${cs.map(c=>htmlCobranca(c,true,f.pagamentoOnline)).join('')||'<div class="vazio">Nenhuma cobrança neste mês (antes do início da cobrança deste cliente).</div>'}</div>`;
   $('ft-venc').onsubmit=async e=>{e.preventDefault();const b=$('ft-venc-btn');const dia=Number($('ft-venc-dia').value);
-    if($('ft-venc-dia').value&&!(dia>=1&&dia<=31)){erro('Dia inválido','Coloque um dia entre 1 e 31.');return;}
     b.disabled=true;b.textContent='Salvando…';
     const sel=$('ft-grupo'),op=sel.selectedOptions[0];
     const grupo=sel.value==='__nenhum'?null:sel.value?{id:sel.value,nome:op.textContent}:undefined;
@@ -1009,7 +1032,7 @@ function desenharCobrancas(alvo,f){
     for(let i=0;i<50&&!$('full-form');i++)await new Promise(r=>setTimeout(r,100));
     await listarFull();
     const rec=fullLista.find(x=>x.id===b.dataset.fullfrete);
-    if(rec)formFull({...rec,envioPorNos:true,valorEnvio:rec.valorEnvio??null});
+    if(rec)formFull({...rec,envioPorNos:true});
   });
   $('ft-grupos').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Buscando…';
     try{const gs=await chamar('prepZapGrupos',{},60);const sel=$('ft-grupo');
@@ -1139,7 +1162,7 @@ async function desenharTabela(){
     <span style="font-size:13px;color:var(--muted)">Vale para todos os clientes. Ao salvar, as faturas do mês são recalculadas na hora (o cliente vê na página dele).</span>
     ${c.valoresDefinidos?'':'<div class="alerta" style="background:var(--warn-bg);color:var(--warn-fg)">Já preenchi com os valores que você passou. Confira e toque em <b>Salvar tabela</b>.</div>'}
     <h2 style="margin-top:6px">Mensalidade</h2>
-    <div class="lin">${campo('ft-mensal','Mensalidade (R$)',c.mensalidade,'O dia do vencimento é de cada cliente, em Fatura por cliente')}</div>
+    <div class="lin">${campo('ft-mensal','Mensalidade (R$)',c.mensalidade,'Entra junto na quinzena do vencimento de cada cliente (dia 15 ou 30), em Fatura por cliente')}</div>
     <h2 style="margin-top:6px">Preço por envio: logística × tamanho (R$)</h2>
     <span style="font-size:13px;color:var(--muted)">Cada pacote finalizado é cobrado pela logística dele e pelo tamanho (das medidas dos produtos).</span>
     <div id="ft-matriz">${matriz(c.faixas)}</div>
@@ -1152,16 +1175,20 @@ async function desenharTabela(){
     <div class="lin"><label>Produto sem medidas cobra como<select id="ft-sem">${(c.faixas||[]).map(f=>`<option ${f.nome===c.semMedida?'selected':''}>${esc(f.nome)}</option>`).join('')}</select></label></div>
     <h2 style="margin-top:6px">Etiquetagem Full</h2>
     <div class="lin">${campo('ft-full','Por etiqueta colada (R$)',c.etiquetagemFull,'Conta pelos envios Full lançados no menu Full, no mês da data do Full')}
-      ${campo('ft-fullenv','Frete do Full, quando nós levamos (R$ por envio)',c.envioFull||0,'Valor que já vem preenchido ao marcar "Nós levamos" no envio Full. Dá para mudar em cada envio.')}</div>
+</div>
+    <h2 style="margin-top:6px">Redespacho Full (R$ por volume)</h2>
+    <span style="font-size:13px;color:var(--muted)">Quando nós levamos o Full até o Mercado Livre: cobra por volume, pelo tamanho da caixa do Full. Em cada envio Full vocês informam quantos volumes de cada tamanho.</span>
+    <div class="lin">${VOL_TAM.map(([k,n])=>campo('ft-red-'+k,`Volume ${n}`,c.redespacho?.[k]??0)).join('')}</div>
+    ${c.envioFull?`<span style="font-size:12px;color:var(--muted)">Fulls lançados antes do redespacho continuam com o frete fixo que foi informado neles (${brl(c.envioFull)} era o padrão).</span><input type="hidden" id="ft-fullenv" value="${esc(v(c.envioFull))}">`:'<input type="hidden" id="ft-fullenv" value="0">'}
     <details><summary style="font-weight:800;cursor:pointer;min-height:32px;color:var(--body)">Outras cobranças (opcional)</summary>
       <div class="lin" style="margin-top:8px">${campo('ft-receb','Por unidade recebida (R$)',c.porUnidadeRecebida)}${campo('ft-armaz','Armazenagem por unidade/mês (R$)',c.armazenagemPorUnidadeMes,'Cobra pelo estoque de hoje')}</div></details>
     <h2 style="margin-top:6px">Pagamento online (InfinitePay)</h2>
     <span style="font-size:13px;color:var(--muted)">Com a sua InfiniteTag, o cliente paga a cobrança por link (cartão de crédito ou Pix) e ela fica paga sozinha, com o recibo. Sem ela, só vale o pagamento que você registra.</span>
-    <div class="lin"><label>InfiniteTag (sem o $)<input id="ft-ip" value="${esc(c.infinitepayHandle||'')}" placeholder="ex.: realprep" autocapitalize="off" spellcheck="false"></label></div>
+    <div class="lin"><label>InfiniteTag (sem o $)<input id="ft-ip" value="${esc(c.infinitepayHandle||'')}" placeholder="ex.: prepbox" autocapitalize="off" spellcheck="false"></label></div>
     <h2 style="margin-top:6px">Pix (vai na mensagem de cobrança)</h2>
     <span style="font-size:13px;color:var(--muted)">A cobrança no WhatsApp pergunta se o cliente quer pagar por Pix ou cartão. A chave abaixo já vai na mensagem.</span>
     <div class="lin"><label>Chave Pix<input id="ft-pix" value="${esc(c.chavePix||'')}" placeholder="CNPJ, e-mail, telefone ou chave aleatória" autocapitalize="off" spellcheck="false"></label>
-      <label>Nome de quem recebe<input id="ft-pixnome" value="${esc(c.recebedorPix||'')}" placeholder="ex.: Real Prep Ltda"></label></div>
+      <label>Nome de quem recebe<input id="ft-pixnome" value="${esc(c.recebedorPix||'')}" placeholder="ex.: Prep Box Ltda"></label></div>
     <div id="ft-msg"></div>
     <div class="lin"><button class="btn pri" type="submit" id="ft-salvar">Salvar tabela</button></div>
   </form>`;
@@ -1169,7 +1196,7 @@ async function desenharTabela(){
     e.preventDefault();const b=$('ft-salvar');b.disabled=true;b.textContent='Salvando…';
     const faixas=[...corpo.querySelectorAll('[data-faixa]')].map(l=>{const o={};l.querySelectorAll('[data-k]').forEach(i=>{o[i.dataset.k]=i.dataset.k==='nome'?i.value.trim():numBR(i.value);});return o;});
     const precos={};corpo.querySelectorAll('[data-preco]').forEach(i=>{const [m,f]=i.dataset.preco.split('|');(precos[m]=precos[m]||{})[f]=numBR(i.value);});
-    const salvar={mensalidade:numBR($('ft-mensal').value),faixas,precos,semMedida:$('ft-sem').value,etiquetagemFull:numBR($('ft-full').value),envioFull:numBR($('ft-fullenv').value),
+    const salvar={mensalidade:numBR($('ft-mensal').value),faixas,precos,semMedida:$('ft-sem').value,etiquetagemFull:numBR($('ft-full').value),envioFull:numBR($('ft-fullenv').value),redespacho:Object.fromEntries(VOL_TAM.map(([k])=>[k,numBR($('ft-red-'+k).value)])),
       porUnidadeRecebida:numBR($('ft-receb').value),armazenagemPorUnidadeMes:numBR($('ft-armaz').value),infinitepayHandle:$('ft-ip').value.trim(),
       chavePix:$('ft-pix').value.trim(),recebedorPix:$('ft-pixnome').value.trim()};
     try{await chamar('prepFaturaConfig',{salvar});$('ft-msg').innerHTML='<div class="alerta" style="background:var(--ok-bg);color:var(--ok-fg)">Tabela salva. As faturas já usam os novos valores.</div>';som(true);}
@@ -1179,6 +1206,8 @@ async function desenharTabela(){
 }
 
 /* ── Etiquetagem Full: o que foi etiquetado em cada envio Full ── */
+const VOL_TAM=[['pequeno','pequeno'],['medio','médio'],['grande','grande'],['extragrande','extra grande']];
+const textoVolumes=v=>VOL_TAM.filter(([k])=>v&&v[k]).map(([k,n])=>`${v[k]} ${n}${v[k]>1&&k!=='extragrande'?'s':''}`).join(', ')||'sem volumes';
 let fullCli='', fullLista=[];
 async function abrirFull(){
   const corpo=$('full-corpo');
@@ -1207,7 +1236,7 @@ async function listarFull(){
       ${x.inboundId?`<span class="mono" style="font-size:12px;color:var(--muted)">${esc(x.inboundId)}</span>`:''}
       <b class="tab" style="margin-left:auto;font-size:20px;color:var(--ink)">${x.etiquetas}<span style="font-size:12px;color:var(--muted);font-weight:700"> etiquetas</span></b></div>
     <div style="font-size:13px;color:var(--body)">${x.itens.map(i=>`${i.qtd}× ${esc(i.nome)}${i.sku?` <span class="mono" style="color:var(--muted)">${esc(i.sku)}</span>`:''}`).join('<br>')}</div>
-    ${x.envioPorNos?`<div style="font-size:13px;color:var(--ink)"><b>Nós levamos</b> · frete ${brl(x.valorEnvio||0)}${x.volumes?` · ${x.volumes} volume${x.volumes>1?'s':''}`:''}</div>`:''}
+    ${x.envioPorNos?`<div style="font-size:13px;color:var(--ink)"><b>Nós levamos</b> · ${x.volumesTam?`redespacho: ${textoVolumes(x.volumesTam)}`:`frete ${brl(x.valorEnvio||0)}${x.volumes?` · ${x.volumes} volume${x.volumes>1?'s':''}`:''}`}</div>`:''}
     ${x.obs?`<div style="font-size:12px;color:var(--muted)">${esc(x.obs)}</div>`:''}
     <div class="lin"><button class="btn" type="button" data-fe="${esc(x.id)}">Editar</button><button class="btn" type="button" data-fd="${esc(x.id)}">Apagar</button>
       <span style="font-size:12px;color:var(--muted);margin-left:auto">${esc(String(x.criadoPor||'').split('@')[0])}</span></div>
@@ -1218,12 +1247,14 @@ async function listarFull(){
     b.disabled=true;try{await chamar('prepFullRemover',{id:b.dataset.fd});listarFull();}catch(e){b.disabled=false;erro('Não apagou',esc(e.message));}
   });
 }
-let freteFullPadrao=null;
+let redespachoTab=null;
 async function formFull(x){
   const alvo=$('full-form');
   let prods=[];try{prods=await produtosLeve(fullCli);}catch{}
-  if(freteFullPadrao===null){try{freteFullPadrao=(await chamar('prepFaturaConfig',{})).envioFull||0;}catch{freteFullPadrao=0;}}
-  let envio={porNos:Boolean(x?.envioPorNos),valor:x?.valorEnvio??freteFullPadrao,volumes:x?.volumes||''};
+  if(redespachoTab===null){try{redespachoTab=(await chamar('prepFaturaConfig',{})).redespacho||{};}catch{redespachoTab={};}}
+  // Full antigo (frete fixo, sem volumes por tamanho): continua editável como estava
+  const antigo=Boolean(x?.envioPorNos&&!x?.volumesTam&&x?.valorEnvio!=null);
+  let envio={porNos:Boolean(x?.envioPorNos),valor:x?.valorEnvio??'',volumes:x?.volumes||'',tam:{...(x?.volumesTam||{})}};
   let itens=x?x.itens.map(i=>({...i})):[{nome:'',sku:null,qtd:''}];
   const rotulo=p=>`${p.sku} · ${p.nome}`;
   const desenhar=()=>{
@@ -1239,17 +1270,24 @@ async function formFull(x){
         <button class="btn" type="button" data-rm="${k}" ${itens.length===1?'disabled':''}>Tirar</button></div>`).join('')}</div>
       <div class="lin"><button class="btn" type="button" id="full-add">+ Outro produto</button><b class="tab" id="full-total" style="margin-left:auto;font-size:16px;color:var(--ink)">Total: ${total} etiquetas</b></div>
       <div style="background:var(--sunken);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px">
-        <label style="flex:0 0 auto;flex-direction:row;align-items:center;gap:10px;font-weight:700;color:var(--ink)"><input type="checkbox" id="full-porn" ${envio.porNos?'checked':''} style="width:22px;height:22px;min-height:0">Nós levamos este Full até o Mercado Livre (cobra o frete)</label>
-        <div class="lin" id="full-env-lin" ${envio.porNos?'':'hidden'}>
-          <label style="flex:0 1 200px">Frete (R$)<input id="full-val" inputmode="decimal" value="${esc(String(envio.valor??'').replace('.',','))}"></label>
-          <label style="flex:0 1 160px">Volumes (opcional)<input id="full-vol" type="number" min="0" inputmode="numeric" value="${esc(envio.volumes)}" placeholder="caixas"></label>
-          <span style="font-size:12px;color:var(--muted);flex:1 1 200px">${freteFullPadrao?`Valor da tabela: ${brl(freteFullPadrao)}.`:'Sem valor padrão: cadastre em Fatura → Tabela de preços.'} Entra na fatura junto com a etiquetagem, pela data do Full.</span></div>
+        <label style="flex:0 0 auto;flex-direction:row;align-items:center;gap:10px;font-weight:700;color:var(--ink)"><input type="checkbox" id="full-porn" ${envio.porNos?'checked':''} style="width:22px;height:22px;min-height:0">Nós levamos este Full até o Mercado Livre (cobra o redespacho)</label>
+        <div id="full-env-lin" ${envio.porNos?'':'hidden'} style="display:flex;flex-direction:column;gap:8px">
+          ${antigo?`<div class="lin"><label style="flex:0 1 200px">Frete fixo (R$)<input id="full-val" inputmode="decimal" value="${esc(String(envio.valor??'').replace('.',','))}"></label>
+            <span style="font-size:12px;color:var(--muted);flex:1 1 200px">Full lançado antes do redespacho por volume: mantém o frete fixo. Para passar a cobrar por volume, preencha os volumes abaixo.</span></div>`:''}
+          <span style="font-size:13px;font-weight:700;color:var(--ink)">Volumes por tamanho da caixa do Full</span>
+          <div class="lin">${VOL_TAM.map(([k,n])=>`<label style="flex:1 1 120px">${n[0].toUpperCase()+n.slice(1)}<input data-vol="${k}" type="number" min="0" inputmode="numeric" value="${esc(envio.tam[k]||'')}" placeholder="0"><span style="font-weight:600;font-size:12px">${brl(redespachoTab[k]||0)} cada</span></label>`).join('')}</div>
+          <b class="tab" id="full-red-total" style="font-size:15px;color:var(--ink)"></b>
+          <span style="font-size:12px;color:var(--muted)">Entra na fatura junto com a etiquetagem, pela data do Full, com os preços da Tabela de preços.</span></div>
       </div>
       <div class="lin"><label>Observação (opcional)<input id="full-obs" value="${esc(x?.obs||'')}" maxlength="300"></label></div>
       <div class="lin"><button class="btn pri" type="submit" id="full-salvar">Salvar envio Full</button><button class="btn" type="button" id="full-x">Cancelar</button></div>
     </form>`;
     const ler=()=>{x={...(x||{}),dataFull:$('full-data').value,inboundId:$('full-inb').value,obs:$('full-obs').value,id:x?.id};
-      envio={porNos:$('full-porn').checked,valor:$('full-val').value,volumes:$('full-vol').value};};
+      const tam={};alvo.querySelectorAll('[data-vol]').forEach(i=>{tam[i.dataset.vol]=Math.max(0,Math.round(Number(i.value)||0));});
+      envio={porNos:$('full-porn').checked,valor:$('full-val')?$('full-val').value:'',volumes:envio.volumes,tam};};
+    const somaRed=()=>{ler();const n=VOL_TAM.reduce((s,[k])=>s+(envio.tam[k]||0),0);const t=VOL_TAM.reduce((s,[k])=>s+(envio.tam[k]||0)*(redespachoTab[k]||0),0);
+      $('full-red-total').textContent=n?`Redespacho: ${n} volume${n>1?'s':''} · ${brl(t)}`:'';};
+    alvo.querySelectorAll('[data-vol]').forEach(i=>i.oninput=somaRed);somaRed();
     $('full-porn').onchange=e=>{$('full-env-lin').hidden=!e.target.checked;};
     alvo.querySelectorAll('[data-i]').forEach(inp=>inp.oninput=()=>{
       const it=itens[inp.dataset.i];
@@ -1264,9 +1302,10 @@ async function formFull(x){
       if(!x.dataFull){erro('Falta a data','Coloque a data marcada do Full.');return;}
       if(!lista.length||lista.some(i=>!i.nome||i.qtd<1)){erro('Confira os produtos','Cada linha precisa do produto e de quantas etiquetas.');return;}
       const b=$('full-salvar');b.disabled=true;b.textContent='Salvando…';
-      if(envio.porNos&&!(numBR(envio.valor)>0)&&b.dataset.ok!=='1'){b.disabled=false;b.textContent='Salvar mesmo com frete R$ 0';b.dataset.ok='1';return;}
+      const nVol=VOL_TAM.reduce((s,[k])=>s+(envio.tam[k]||0),0);
+      if(envio.porNos&&!nVol&&!(antigo&&numBR(envio.valor)>0)){b.disabled=false;b.textContent='Salvar envio Full';erro('Faltam os volumes','Marque quantos volumes de cada tamanho vão neste Full (pequeno, médio, grande, extra grande).');return;}
       try{await chamar('prepFullSalvar',{id:x.id||null,contaId:fullCli,dataFull:x.dataFull,inboundId:x.inboundId,itens:lista,obs:x.obs,
-        envioPorNos:envio.porNos,valorEnvio:envio.porNos?String(envio.valor).replace(',','.'):null,volumes:envio.volumes});
+        envioPorNos:envio.porNos,volumesTam:envio.porNos&&nVol?envio.tam:null,valorEnvio:envio.porNos&&!nVol&&antigo?String(envio.valor).replace(',','.'):null,volumes:envio.volumes});
         som(true);alvo.innerHTML='';listarFull();}
       catch(err){b.disabled=false;b.textContent='Salvar envio Full';erro('Não salvou',esc(err.message));}};
   };

@@ -3,26 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#100D14">
-<title>PREP REAL</title>
+<meta name="theme-color" content="#111111">
+<title>Prep Box</title>
+<link rel="icon" type="image/png" sizes="32x32" href="prepbox-32.png">
+<link rel="apple-touch-icon" href="prepbox-180.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-functions-compat.js"></script>
 <style>
 :root{
-  --page:#F6F7F9;--card:#FFFFFF;--sunken:#F4F5F7;--nav:#100D14;
-  --ink:#111111;--body:#2A2733;--muted:#625D6E;--subtle:#6E687B;
-  --line:#E2E0E8;--line-soft:#EDECF1;
-  --orange:#FF590E;--orange-d:#E04700;
+  --page:#FAFAF7;--card:#FFFFFF;--sunken:#F4F4EF;--nav:#111111;
+  --ink:#111111;--body:#3F3F3A;--muted:#5E5E57;--subtle:#6B6B63;
+  --line:#E7E6DF;--line-soft:#EFEEE8;
+  --orange:#FFC400;--orange-d:#111111;
   --ok-bg:#E6F7F0;--ok-fg:#075F41;--ok:#0E9F6E;
   --warn-bg:#FFF6E5;--warn-fg:#8F6000;
   --bad-bg:#FDECEE;--bad-fg:#84131F;--bad:#D32137;
   --neu-bg:#EDECF1;--neu-fg:#5C5769;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--page);color:var(--body);font-family:Manrope,'Segoe UI',system-ui,sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--page);color:var(--body);font-family:Inter,'Segoe UI',system-ui,sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
 button{font:inherit;cursor:pointer}
 .tab{font-variant-numeric:tabular-nums}
 .mono{font-family:'JetBrains Mono',Menlo,Consolas,monospace}
@@ -34,7 +36,7 @@ h2{margin:0;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:u
 .top .marca small{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.65)}
 .top .marca b{font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .icone{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#fff;flex:none}
-.teste{background:#FFF3EC;border-bottom:2px solid var(--orange);padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#B53900}
+.teste{background:#FFF4C7;border-bottom:2px solid var(--orange);padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#111111}
 .teste select{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 8px;font:inherit;font-size:14px;background:#fff;flex:1 1 200px;min-width:0}
 
 main{max-width:960px;margin:0 auto;padding:12px 12px 48px;display:flex;flex-direction:column;gap:12px}
@@ -46,7 +48,7 @@ main{max-width:960px;margin:0 auto;padding:12px 12px 48px;display:flex;flex-dire
 .menu button:hover{color:#fff}
 .menu .ct{display:none}
 .marca-lat{display:flex;align-items:center;gap:10px;padding:4px 6px 18px}
-.logo{width:36px;height:36px;border-radius:10px;background:var(--orange);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:none}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--orange);color:#111111;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:none}
 .marca-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
 .marca-txt b{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .marca-txt small{font-size:12px;color:rgba(255,255,255,.55);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -146,10 +148,10 @@ main{max-width:960px;margin:0 auto;padding:12px 12px 48px;display:flex;flex-dire
 .prod input{width:90px;height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:16px}
 
 .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--nav)}
-.login form{width:100%;max-width:360px;background:#1A1820;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px;color:#fff}
+.login form{width:100%;max-width:360px;background:#1B1B1B;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px;color:#fff}
 .login h1{margin:0;font-size:24px}
 .login label{font-size:14px;font-weight:700;color:rgba(255,255,255,.85);display:flex;flex-direction:column;gap:6px}
-.login input{height:50px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#100D14;color:#fff;padding:0 12px;font:inherit}
+.login input{height:50px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#111111;color:#fff;padding:0 12px;font:inherit}
 .login .erro{background:rgba(211,33,55,.18);color:#FF8A98;padding:10px 12px;border-radius:8px;font-size:14px}
 .login .ok{background:rgba(14,159,110,.18);color:#7FE0BC;padding:10px 12px;border-radius:8px;font-size:14px}
 .login .claro{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
@@ -157,14 +159,25 @@ main{max-width:960px;margin:0 auto;padding:12px 12px 48px;display:flex;flex-dire
 
 #foto{position:fixed;inset:0;z-index:50;background:rgba(16,13,20,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;color:#fff;text-align:center}
 #foto img{max-width:100%;max-height:75vh;border-radius:8px}
+
+/* Prep Box */
+h1,h2,.top h1{font-family:'Space Grotesk',Inter,sans-serif}
+.pb-logo{display:inline-flex;align-items:center;line-height:0}
+.pb-logo svg{height:100%;width:auto;display:block}
+.btn.pri{background:#111111;color:#fff}
+.btn.pri:hover:not(:disabled){background:#2a2a2a}
+.login .btn.pri{background:#FFC400;color:#111111}
+.login .btn.pri:hover:not(:disabled){background:#FFD84D}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (min-width:1024px){.pb-logo-top{display:none!important}}
 </style>
 </head>
 <body>
 
 <div id="tela-login" class="login oculto">
   <form id="form-login">
-    <span class="logo" aria-hidden="true">P</span>
-    <span class="nome-sis" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.7)">PREP REAL</span>
+    <span class="pb-logo" data-tema="escuro" style="height:46px;align-self:flex-start"></span>
+    <span class="nome-sis sr-only">Prep Box</span>
     <h1>Meus envios</h1>
     <label>E-mail<input id="l-email" type="email" autocomplete="username" required></label>
     <label>Senha<input id="l-senha" type="password" autocomplete="current-password" required></label>
@@ -189,7 +202,7 @@ main{max-width:960px;margin:0 auto;padding:12px 12px 48px;display:flex;flex-dire
 
 <div id="tela-app" class="oculto app">
   <aside class="lateral">
-    <div class="marca-lat"><span class="logo" aria-hidden="true">P</span><span class="marca-txt"><b class="nome-sis">PREP REAL</b><small id="t-nome-lat">Meus envios</small></span></div>
+    <div class="marca-lat" style="flex-direction:column;align-items:flex-start;gap:4px"><span class="pb-logo" data-tema="escuro" style="height:38px"></span><span class="marca-txt"><b class="nome-sis sr-only">Prep Box</b><small id="t-nome-lat">Meus envios</small></span></div>
     <nav class="menu" aria-label="Seções">
       <button type="button" data-v="envios" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.5-6.9A2 2 0 0016.8 4H7.2a2 2 0 00-1.7 1.1z"/></svg><span class="lg">Envios do dia</span><span class="ct">Envios</span></button>
       <button type="button" data-v="hist"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span class="lg">Histórico</span><span class="ct">Histórico</span></button>
@@ -201,7 +214,7 @@ main{max-width:960px;margin:0 auto;padding:12px 12px 48px;display:flex;flex-dire
   </aside>
   <div class="conteudo">
   <header class="top">
-    <div class="marca"><small class="nome-sis">PREP REAL</small><b id="t-nome">Meus envios</b></div>
+    <div class="marca"><span class="pb-logo pb-logo-top" data-tema="escuro" style="height:20px;margin-bottom:3px"></span><b id="t-nome">Meus envios</b></div>
     <button class="icone" id="b-sair" type="button" aria-label="Sair">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"></path></svg></button>
   </header>
@@ -219,9 +232,18 @@ main{max-width:960px;margin:0 auto;padding:12px 12px 48px;display:flex;flex-dire
 
 <script>
 // Nome do sistema: troque aqui e muda em todas as telas
-const NOME_SISTEMA='PREP REAL';
+const NOME_SISTEMA='Prep Box';
 document.querySelectorAll('.nome-sis').forEach(e=>{e.textContent=NOME_SISTEMA;});
-document.querySelectorAll('.logo').forEach(e=>{e.textContent=NOME_SISTEMA.trim()[0].toUpperCase();});
+/* Marca Prep Box: logo em SVG (tema 'claro' = fundo claro; 'escuro' = fundo preto) */
+const PB_TEXTO="<path d=\"M75.259912109375 256.0V117.499951171875H95.440234375V131.5298095703125H98.620263671875Q102.30024414062501 124.95986328125 110.09520263671875 119.8299072265625Q117.8901611328125 114.699951171875 132.20009765625002 114.699951171875Q144.55007324218752 114.699951171875 154.89006347656252 120.6699462890625Q165.2300537109375 126.63994140624999 171.46505126953127 137.96994628906248Q177.700048828125 149.299951171875 177.700048828125 165.2899658203125V168.2099853515625Q177.700048828125 184.1300048828125 171.500048828125 195.49500732421876Q165.300048828125 206.860009765625 154.96005859375 212.8300048828125Q144.620068359375 218.8 132.20009765625002 218.8Q122.64013671875 218.8 116.0501708984375 216.42001953125Q109.460205078125 214.0400390625 105.4102294921875 210.28507080078126Q101.36025390625 206.5301025390625 99.020263671875 202.64013671875H95.840234375V256.0ZM126.27998046875 200.7197265625Q139.75986328125 200.7197265625 148.3697998046875 192.13480224609376Q156.979736328125 183.5498779296875 156.979736328125 167.67998046875V165.819970703125Q156.979736328125 149.9500732421875 148.30479736328124 141.36514892578126Q139.6298583984375 132.780224609375 126.27998046875 132.780224609375Q113.00009765625 132.780224609375 104.2901611328125 141.36514892578126Q95.580224609375 149.9500732421875 95.580224609375 165.819970703125V167.67998046875Q95.580224609375 183.5498779296875 104.2901611328125 192.13480224609376Q113.00009765625 200.7197265625 126.27998046875 200.7197265625Z\"/><path d=\"M197.459912109375 216.0V117.499951171875H217.64023437500003V129.0499267578125H220.820263671875Q223.23024902343752 122.83994140624999 228.47023925781252 119.96994628906249Q233.71022949218752 117.09995117187499 241.56015625000003 117.09995117187499H253.3501708984375V135.580224609375H240.81018066406253Q230.72021484375003 135.580224609375 224.38022460937503 141.06519775390626Q218.040234375 146.5501708984375 218.040234375 158.060107421875V216.0Z\"/><path d=\"M313.919921875 218.8Q299.0499267578125 218.8 287.819921875 212.5Q276.5899169921875 206.2 270.3249145507813 194.73499755859376Q264.05991210937503 183.2699951171875 264.05991210937503 167.9499755859375V165.5499755859375Q264.05991210937503 150.1599609375 270.259912109375 138.72995605468748Q276.459912109375 127.299951171875 287.5549194335938 120.999951171875Q298.6499267578125 114.699951171875 313.1699462890625 114.699951171875Q327.41997070312505 114.699951171875 338.1149780273438 120.91997070312499Q348.80998535156255 127.13999023437499 354.80998535156255 138.360009765625Q360.80998535156255 149.580029296875 360.80998535156255 164.6400390625V172.4700927734375H284.90024414062503Q285.3702392578125 185.4698974609375 293.72515869140625 193.09481201171874Q302.080078125 200.7197265625 314.43994140625 200.7197265625Q326.0898681640625 200.7197265625 331.9648071289063 195.559765625Q337.83974609375 190.3998046875 340.9297119140625 183.6098876953125L358.09995117187503 192.3100341796875Q355.22995605468753 198.0 349.9299560546875 204.1699951171875Q344.6299560546875 210.339990234375 335.9699462890625 214.5699951171875Q327.3099365234375 218.8 313.919921875 218.8ZM285.100244140625 156.6098876953125H339.899658203125Q339.09965820312505 145.4900634765625 331.8447387695313 139.13514404296876Q324.58981933593753 132.780224609375 313.03994140625 132.780224609375Q301.300048828125 132.780224609375 294.04013671875 139.13514404296876Q286.780224609375 145.4900634765625 285.100244140625 156.6098876953125Z\"/><path d=\"M379.65991210937506 256.0V117.499951171875H399.840234375V131.5298095703125H403.02026367187506Q406.70024414062505 124.95986328125 414.4952026367188 119.8299072265625Q422.29016113281256 114.699951171875 436.60009765625006 114.699951171875Q448.95007324218756 114.699951171875 459.2900634765625 120.6699462890625Q469.63005371093755 126.63994140624999 475.8650512695313 137.96994628906248Q482.10004882812507 149.299951171875 482.10004882812507 165.2899658203125V168.2099853515625Q482.10004882812507 184.1300048828125 475.900048828125 195.49500732421876Q469.70004882812503 206.860009765625 459.36005859375007 212.8300048828125Q449.02006835937505 218.8 436.60009765625006 218.8Q427.04013671875003 218.8 420.45017089843753 216.42001953125Q413.86020507812503 214.0400390625 409.81022949218755 210.28507080078126Q405.76025390625006 206.5301025390625 403.42026367187503 202.64013671875H400.24023437500006V256.0ZM430.67998046875005 200.7197265625Q444.15986328125007 200.7197265625 452.7697998046875 192.13480224609376Q461.37973632812503 183.5498779296875 461.37973632812503 167.67998046875V165.819970703125Q461.37973632812503 149.9500732421875 452.7047973632813 141.36514892578126Q444.02985839843757 132.780224609375 430.67998046875005 132.780224609375Q417.40009765625007 132.780224609375 408.6901611328126 141.36514892578126Q399.98022460937506 149.9500732421875 399.98022460937506 165.819970703125V167.67998046875Q399.98022460937506 183.5498779296875 408.6901611328126 192.13480224609376Q417.40009765625007 200.7197265625 430.67998046875005 200.7197265625Z\"/><path d=\"M560.2 218.8Q546.8000000000001 218.8 539.6 214.2Q532.4 209.6 529.0 204.0H525.4V216.0H500.6V76.0H525.8000000000001V128.2H529.4Q531.6 124.6 535.3 121.39999999999999Q539.0 118.19999999999999 545.1 116.1Q551.2 114.0 560.2 114.0Q572.2 114.0 582.4000000000001 119.9Q592.6 125.8 598.8 137.2Q605.0 148.6 605.0 164.8V168.0Q605.0 184.2 598.8 195.6Q592.6 207.0 582.4000000000001 212.9Q572.2 218.8 560.2 218.8ZM552.6 196.8Q564.2 196.8 572.0 189.3Q579.8000000000001 181.8 579.8000000000001 167.4V165.4Q579.8000000000001 151.0 572.1000000000001 143.5Q564.4000000000001 136.0 552.6 136.0Q541.0 136.0 533.2 143.5Q525.4 151.0 525.4 165.4V167.4Q525.4 181.8 533.2 189.3Q541.0 196.8 552.6 196.8Z\"/><path d=\"M755.6400000000001 216.0 791.6400000000001 166.0 756.0400000000001 116.8H785.24L807.84 149.8H811.44L834.0400000000001 116.8H863.24L827.6400000000001 166.0L863.6400000000001 216.0H834.0400000000001L811.44 182.6H807.84L785.24 216.0Z\"/>";
+const PB_CAIXA="<g transform=\"translate(612.20,82.88) scale(1.2800)\"><defs><clipPath id=\"__ID__\"><path d=\"M57.2 8.6 L87.8 23.9 Q95 27.5 95 35.5 L95 74.5 Q95 82.5 87.8 86.1 L57.2 101.4 Q50 105 42.8 101.4 L12.2 86.1 Q5 82.5 5 74.5 L5 35.5 Q5 27.5 12.2 23.9 L42.8 8.6 Q50 5 57.2 8.6 Z\"/></clipPath></defs><g clip-path=\"url(#__ID__)\">\n<polygon points=\"50,5 95,27.5 50,50 5,27.5\" fill=\"#FFD84D\"/><polygon points=\"5,27.5 50,50 50,105 5,82.5\" fill=\"#FFC400\"/>\n<polygon points=\"50,50 95,27.5 95,82.5 50,105\" fill=\"#E0A800\"/>\n<polygon points=\"69.5,14.75 75.5,17.75 30.5,40.25 24.5,37.25\" fill=\"#111111\"/><polygon points=\"24.5,37.25 30.5,40.25 30.5,95.25 24.5,92.25\" fill=\"#111111\"/></g>";
+const PB_CART="<polygon points=\"72,78 104,78 98,96 76,96\" fill=\"__HALO__\"/><path d=\"M62 70 H70 L76 96 H98 L104 78 H72\" fill=\"none\" stroke=\"__HALO__\" stroke-width=\"15\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"79\" cy=\"105\" r=\"4.5\" fill=\"__HALO__\" stroke=\"__HALO__\" stroke-width=\"10\"/><circle cx=\"95\" cy=\"105\" r=\"4.5\" fill=\"__HALO__\" stroke=\"__HALO__\" stroke-width=\"10\"/><path d=\"M62 70 H70 L76 96 H98 L104 78 H72\" fill=\"none\" stroke=\"__TRACO__\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"79\" cy=\"105\" r=\"4.5\" fill=\"__TRACO__\" stroke=\"__TRACO__\" stroke-width=\"2\"/><circle cx=\"95\" cy=\"105\" r=\"4.5\" fill=\"__TRACO__\" stroke=\"__TRACO__\" stroke-width=\"2\"/></g>";
+let pbN=0;
+function pbLogo(tema,soIcone){const id='pbc'+(++pbN),esc=tema==='escuro';
+  const ic=PB_CAIXA.replace(/__ID__/g,id)+PB_CART.replace(/__HALO__/g,esc?'#111111':'#FFFFFF').replace(/__TRACO__/g,esc?'#FFFFFF':'#111111');
+  if(soIcone)return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="612 82 140 160" role="img" aria-label="Prep Box">${ic}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 70 800 192" role="img" aria-label="Prep Box"><g fill="${esc?'#FFFFFF':'#111111'}">${PB_TEXTO}</g>${ic}</svg>`;}
+document.querySelectorAll('.pb-logo').forEach(e=>{e.innerHTML=pbLogo(e.dataset.tema||'claro',e.dataset.icone==='1');});
 document.title=NOME_SISTEMA;
 firebase.initializeApp({apiKey:"AIzaSyAv4knEI4IgKH6fRpr_3BuiuijvP2Ul2ms",authDomain:"calculadora-real-ecom.firebaseapp.com",projectId:"calculadora-real-ecom",storageBucket:"calculadora-real-ecom.firebasestorage.app",messagingSenderId:"845239286688",appId:"1:845239286688:web:71018a44cabee0025842c5"});
 const auth=firebase.auth();
@@ -683,16 +705,16 @@ function cartaoCobranca(c,online){
     ${c.linhas.length?`<details><summary style="font-size:13px;font-weight:800;cursor:pointer;min-height:28px">O que está sendo cobrado</summary>
       <div class="tabela" style="margin-top:6px"><table><thead><tr><th>Serviço</th><th>Qtd</th><th>Valor un.</th><th>Total</th></tr></thead>
       <tbody>${c.linhas.map(l=>`<tr><td>${esc(l.nome)}</td><td class="tab">${l.qtd}</td><td class="tab" style="color:var(--muted)">${brl(l.unit)}</td><td class="tab" style="font-weight:800;color:var(--ink)">${brl(l.total)}</td></tr>`).join('')}</tbody></table></div>
-      ${(c.full||[]).length?`<div style="font-size:12px;color:var(--muted);margin-top:6px">${c.full.map(x=>`Full ${dataBR(x.dataFull).slice(0,5)}: ${x.etiquetas} etiquetas (${x.itens.map(i=>`${i.qtd}× ${esc(i.nome)}`).join(', ')})${x.envioPorNos?` · levado por nós, frete ${brl(x.valorEnvio||0)}`:''}`).join('<br>')}</div>`:''}</details>`
+      ${(c.full||[]).length?`<div style="font-size:12px;color:var(--muted);margin-top:6px">${c.full.map(x=>`Full ${dataBR(x.dataFull).slice(0,5)}: ${x.etiquetas} etiquetas (${x.itens.map(i=>`${i.qtd}× ${esc(i.nome)}`).join(', ')})${x.envioPorNos?(x.volumesTam?` · levado por nós (redespacho: ${['pequeno','medio','grande','extragrande'].filter(k=>x.volumesTam[k]).map(k=>`${x.volumesTam[k]} ${{pequeno:'pequeno',medio:'médio',grande:'grande',extragrande:'extra grande'}[k]}`).join(', ')})`:` · levado por nós, frete ${brl(x.valorEnvio||0)}`):''}`).join('<br>')}</div>`:''}</details>`
       :'<span style="font-size:13px;color:var(--muted)">Nada cobrado ainda.</span>'}
     ${podePagar?`<div class="lin"><button class="btn pri" type="button" data-pagar="${esc(c.id)}">Pagar agora · cartão ou Pix</button></div>`:''}
-    ${!pg&&c.situacao==='em_andamento'?'<span style="font-size:12px;color:var(--muted)">O valor sobe a cada pacote enviado. Fecha no último dia da quinzena e vence no dia seguinte.</span>':''}
+    ${!pg&&c.situacao==='em_andamento'?'<span style="font-size:12px;color:var(--muted)">O valor sobe a cada pacote enviado. Na véspera do vencimento já conta os envios que estão na fila para sair até o último dia da quinzena.</span>':''}
   </article>`;
 }
 async function verFatura(){
   fatMes=fatMes||mesAtual();
   $('conteudo').innerHTML=`<div class="card"><div class="lin"><label style="flex:0 1 220px">Mês<input type="month" id="fat-mes" value="${esc(fatMes)}" max="${mesAtual()}"></label>
-    <span style="font-size:13px;color:var(--muted);flex:1 1 220px">A mensalidade é cobrada uma vez por mês. Os envios são cobrados por quinzena: do dia 1 ao 15 vence no dia 16; do dia 16 ao fim do mês vence no dia 1 do mês seguinte.</span></div></div>
+    <span style="font-size:13px;color:var(--muted);flex:1 1 220px">A cobrança é por quinzena: do dia 1 ao 15 vence no dia 15; do dia 16 ao fim do mês vence no último dia. A mensalidade vem junto, na quinzena do seu vencimento. Cada item vem discriminado.</span></div></div>
     <div id="fat-res" style="display:flex;flex-direction:column;gap:12px"><div class="vazio">Calculando…</div></div>`;
   $('fat-mes').onchange=e=>{fatMes=e.target.value||mesAtual();verFatura();};
   let f;try{f=await chamar('clienteFatura',{mes:fatMes},120);}catch(e){$('fat-res').innerHTML=`<div class="alerta bad">${esc(e.message)}</div>`;return;}
