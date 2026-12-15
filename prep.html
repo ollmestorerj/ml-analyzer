@@ -1303,6 +1303,8 @@ async function formFull(x){
       if(!lista.length||lista.some(i=>!i.nome||i.qtd<1)){erro('Confira os produtos','Cada linha precisa do produto e de quantas etiquetas.');return;}
       const b=$('full-salvar');b.disabled=true;b.textContent='Salvando…';
       const nVol=VOL_TAM.reduce((s,[k])=>s+(envio.tam[k]||0),0);
+      // Servidor ainda sem o redespacho por volume (antes do deploy): não salva para não perder os volumes
+      if(envio.porNos&&nVol&&!Object.keys(redespachoTab||{}).length){b.disabled=false;b.textContent='Salvar envio Full';erro('Falta atualizar o servidor','O redespacho por volume entra depois do deploy das funções. Salve sem marcar "Nós levamos" e edite depois, ou aguarde o deploy.');return;}
       if(envio.porNos&&!nVol&&!(antigo&&numBR(envio.valor)>0)){b.disabled=false;b.textContent='Salvar envio Full';erro('Faltam os volumes','Marque quantos volumes de cada tamanho vão neste Full (pequeno, médio, grande, extra grande).');return;}
       try{await chamar('prepFullSalvar',{id:x.id||null,contaId:fullCli,dataFull:x.dataFull,inboundId:x.inboundId,itens:lista,obs:x.obs,
         envioPorNos:envio.porNos,volumesTam:envio.porNos&&nVol?envio.tam:null,valorEnvio:envio.porNos&&!nVol&&antigo?String(envio.valor).replace(',','.'):null,volumes:envio.volumes});
