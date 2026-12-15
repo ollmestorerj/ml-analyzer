@@ -421,13 +421,37 @@ const Empty=({icon='inbox',title,description,action,compact})=>(
   </div>
 );
 /* Miniatura de produto — ladrilho com ícone quando não há foto */
-const Thumb=({src,alt,size=44})=>(
-  <div style={{width:size,height:size,borderRadius:'var(--radius-md)',overflow:'hidden',background:'var(--surface-sunken)',
+/* Memória de fotos: toda foto que aparece em qualquer tela fica guardada por anúncio e por título.
+   Venda que chegou sem foto (o ML às vezes não manda) usa a foto do mesmo produto. */
+const FOTOS=(()=>{try{return JSON.parse(localStorage.getItem('mlFotos')||'{}')||{};}catch{return {};}})();
+const chaveTit=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim().slice(0,90);
+const httpsFoto=u=>u?String(u).replace(/^http:\/\//,'https://'):'';
+let fotosMudou=false,fotosTimer=null;
+function aprenderFotos(obj,prof=0){
+  if(!obj||prof>4)return;
+  if(Array.isArray(obj)){for(const x of obj)aprenderFotos(x,prof+1);return;}
+  if(typeof obj!=='object')return;
+  const f=httpsFoto(obj.foto||obj.thumb||obj.thumbnail);
+  if(f&&/^https:/.test(f)){
+    const id=obj.itemId||(/^ML[A-Z]\d+$/.test(String(obj.id||''))?obj.id:null);
+    if(id&&FOTOS['i:'+id]!==f){FOTOS['i:'+id]=f;fotosMudou=true;}
+    const t=chaveTit(obj.titulo||obj.title);if(t&&!FOTOS['t:'+t]){FOTOS['t:'+t]=f;fotosMudou=true;}
+  }
+  for(const v of Object.values(obj))if(v&&typeof v==='object')aprenderFotos(v,prof+1);
+  if(fotosMudou&&!fotosTimer)fotosTimer=setTimeout(()=>{fotosTimer=null;fotosMudou=false;
+    try{const k=Object.keys(FOTOS);if(k.length>4000)k.slice(0,k.length-4000).forEach(x=>delete FOTOS[x]);localStorage.setItem('mlFotos',JSON.stringify(FOTOS));}catch{}},1500);
+}
+const fotoDe=(src,alt,itemId)=>httpsFoto(src)||(itemId&&FOTOS['i:'+itemId])||FOTOS['t:'+chaveTit(alt)]||'';
+function Thumb({src,alt,size=44,itemId}){
+  const url=fotoDe(src,alt,itemId);
+  const [quebrou,setQuebrou]=useState(false);
+  useEffect(()=>{setQuebrou(false);},[url]);
+  return (<div style={{width:size,height:size,borderRadius:'var(--radius-md)',overflow:'hidden',background:'var(--surface-sunken)',
     border:'1px solid var(--border-subtle)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-    {src?<img src={src} alt={alt||''} style={{width:'100%',height:'100%',objectFit:'cover'}}/>
+    {url&&!quebrou?<img src={url} alt={alt||''} loading="lazy" referrerPolicy="no-referrer" onError={()=>setQuebrou(true)} style={{width:'100%',height:'100%',objectFit:'cover'}}/>
         :<Icon name="package" size={Math.round(size*.42)} color="var(--text-subtle)"/>}
-  </div>
-);
+  </div>);
+}
 /* Nota inline — informação de apoio dentro de um card */
 const Note=({tone='neutral',icon,children})=>{
   const t={neutral:{bg:'var(--surface-sunken)',fg:'var(--text-muted)',ic:'var(--text-subtle)'},
@@ -978,7 +1002,7 @@ function TabelaPedidos({pedidos,loading,multiConta,onRefresh,onIrParaAnuncios,pa
             alignItems:'center',borderBottom:'1px solid var(--border-subtle)',transition:'background-color var(--duration-fast) var(--ease-standard),box-shadow var(--duration-fast) var(--ease-standard)'}}
             onMouseEnter={e=>e.currentTarget.style.background='var(--surface-hover)'}
             onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
-            <Thumb src={p.foto} alt={p.titulo}/>
+            <Thumb src={p.foto} alt={p.titulo} itemId={p.itemId||p.id}/>
             <div className="ell" title={p.titulo} style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{p.titulo}</div>
             {multiConta&&<div data-label="Conta" className="ell" style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>{p.conta}</div>}
             <div data-label="Venda" style={{minWidth:0}}><NumVenda id={p.id}/></div>
@@ -1164,7 +1188,7 @@ function ListaCanceladas({lista,total,multiConta}){
             return (
               <div key={p.id} style={{display:'flex',gap:'var(--space-3)',alignItems:'center',flexWrap:'wrap',
                 padding:'12px 2px',borderBottom:'1px solid var(--border-subtle)'}}>
-                <Thumb src={p.foto} alt={p.titulo} size={40}/>
+                <Thumb src={p.foto} alt={p.titulo} itemId={p.itemId||p.id} size={40}/>
                 <div style={{flex:'1 1 260px',minWidth:0}}>
                   <div className="ell" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{p.titulo}</div>
                   <div style={{fontSize:'var(--text-2xs)',color:'var(--text-muted)',marginTop:2,display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
@@ -2828,7 +2852,7 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
                 alignItems:'center',borderBottom:'1px solid var(--border-subtle)',
                 background:editado?'var(--surface-selected)':'transparent',
                 transition:'background-color var(--duration-fast) var(--ease-standard)'}}>
-                <Thumb src={a.foto} alt={a.titulo} size={48}/>
+                <Thumb src={a.foto} alt={a.titulo} itemId={a.itemId||a.id} size={48}/>
                 <div style={{minWidth:0}}>
                   <div className="ell" title={a.titulo} style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{a.titulo}</div>
                   <div style={{marginTop:5,display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
@@ -3079,7 +3103,7 @@ function GradeSkus({dados,loading,limite=12,onVerTodos,rotuloPeriodo}){
                   </span>
                 </Anel>
 
-                <Thumb src={x.foto} alt={x.titulo} size={44}/>
+                <Thumb src={x.foto} alt={x.titulo} itemId={x.itemId||x.id} size={44}/>
 
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)',color:'var(--text-body)',
@@ -3277,7 +3301,7 @@ function TabelaSkus({dados,loading,onRefresh,compacta=false,limite=null,somenteL
                   <span className="tab" style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-bold)',
                     color:x.posicao<=3?'var(--action-primary)':'var(--text-subtle)'}}>{x.posicao}</span>
 
-                  <Thumb src={x.foto} alt={x.titulo} size={40}/>
+                  <Thumb src={x.foto} alt={x.titulo} itemId={x.itemId||x.id} size={40}/>
 
                   <div style={{minWidth:0}}>
                     <div className="ell" title={x.titulo} style={{fontSize:'var(--text-sm)',
@@ -3673,7 +3697,7 @@ function ViewTrafego({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,rot
                         padding:'12px var(--layout-card-pad)',alignItems:'center',
                         borderBottom:'1px solid var(--border-subtle)'}}>
 
-                        <Thumb src={t.foto} alt={t.titulo} size={40}/>
+                        <Thumb src={t.foto} alt={t.titulo} itemId={t.itemId||t.id} size={40}/>
 
                         <div style={{minWidth:0}}>
                           <div className="ell" title={t.titulo} style={{fontSize:'var(--text-sm)',
@@ -4739,7 +4763,7 @@ function ListaDivergencia({titulo,explicacao,icone,tom,itens,metrica,vazio}){
         {mostrar.map(x=>(
           <div key={x.sku+x.itemId} style={{display:'flex',alignItems:'center',gap:'var(--space-3)',
             padding:'10px 2px',borderBottom:'1px solid var(--border-subtle)'}}>
-            <Thumb src={x.foto} alt={x.titulo} size={40}/>
+            <Thumb src={x.foto} alt={x.titulo} itemId={x.itemId||x.id} size={40}/>
             <div style={{minWidth:0,flex:1}}>
               <div style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)',
                 overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{x.titulo||x.sku}</div>
@@ -4831,7 +4855,7 @@ function TabelaABC({skus}){
                 <div key={x.sku} className="linha" style={{display:'grid',
                   gridTemplateColumns:'auto minmax(0,1fr) 92px 92px 70px 148px',gap:'var(--space-3)',
                   alignItems:'center',padding:'11px 2px',borderBottom:'1px solid var(--border-subtle)'}}>
-                  <Thumb src={x.foto} alt={x.titulo} size={40}/>
+                  <Thumb src={x.foto} alt={x.titulo} itemId={x.itemId||x.id} size={40}/>
                   <div style={{minWidth:0}}>
                     <div style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)',
                       overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{x.titulo||x.sku}</div>
@@ -5239,7 +5263,7 @@ function ViewEstoqueFull({admin,rotuloPeriodo,dadosGerais,comoUid}){
                     <div key={p.id} style={{display:'grid',
                       gridTemplateColumns:'auto minmax(0,1fr) 84px 96px 92px 132px',gap:'var(--space-3)',
                       alignItems:'center',padding:'11px 2px',borderBottom:'1px solid var(--border-subtle)'}}>
-                      <Thumb src={p.foto} alt={p.titulo} size={42}/>
+                      <Thumb src={p.foto} alt={p.titulo} itemId={p.itemId||p.id} size={42}/>
                       <div style={{minWidth:0}}>
                         <div style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)',
                           overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
@@ -6222,7 +6246,7 @@ function ViewReposicao({contasAtivas}){
                         gap:'var(--space-3)',alignItems:'center',padding:'12px 2px',
                         boxShadow:urgente?'inset 3px 0 var(--status-danger-solid)':undefined,
                         paddingLeft:urgente?10:2}}>
-                        <Thumb src={x.foto} alt={x.titulo} size={40}/>
+                        <Thumb src={x.foto} alt={x.titulo} itemId={x.itemId||x.id} size={40}/>
                         <div style={{minWidth:0}}>
                           <div className="ell" style={{fontSize:'var(--text-sm)',
                             fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{x.titulo}</div>
@@ -6680,7 +6704,7 @@ function CompararDias({tira,janela,setJanela,hoje,diaAberto,onAbrirDia,faltam,bu
                 return <tr key={p.sku}>
                   <th scope="row" style={{...colFixa,fontWeight:'normal'}}>
                     <div style={{display:'flex',alignItems:'center',gap:10,minWidth:0}}>
-                      <Thumb src={p.foto} alt={p.titulo} size={32}/>
+                      <Thumb src={p.foto} alt={p.titulo} itemId={p.itemId||p.id} size={32}/>
                       <div style={{minWidth:0,maxWidth:260}}>
                         <div className="ell" style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{p.titulo}</div>
                         <div className="mono" style={{fontSize:'var(--text-2xs)',color:'var(--text-muted)'}}>{p.sku}
@@ -6904,7 +6928,7 @@ function ViewDiaADia({comoUid,contasAtivas}){
                   <div key={x.sku} className="data-row" style={{display:'grid',
                     gridTemplateColumns:GRID_DIA,gap:'var(--space-3)',alignItems:'center',
                     padding:'12px var(--layout-card-pad)',borderBottom:'1px solid var(--border-subtle)'}}>
-                    <div><Thumb src={x.foto} alt={x.titulo} size={40}/></div>
+                    <div><Thumb src={x.foto} alt={x.titulo} itemId={x.itemId||x.id} size={40}/></div>
                     <div style={{minWidth:0}}>
                       <div className="ell" style={{fontSize:'var(--text-sm)',
                         fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{x.titulo}</div>
@@ -6968,7 +6992,7 @@ function ViewDiaADia({comoUid,contasAtivas}){
                 {dados.sumiram.map(x=>(
                   <div key={x.sku} style={{display:'flex',alignItems:'center',gap:'var(--space-3)',
                     padding:'10px 2px',borderBottom:'1px solid var(--border-subtle)'}}>
-                    <Thumb src={x.foto} alt={x.titulo} size={34}/>
+                    <Thumb src={x.foto} alt={x.titulo} itemId={x.itemId||x.id} size={34}/>
                     <div style={{flex:1,minWidth:0}}>
                       <div className="ell" style={{fontSize:'var(--text-sm)',
                         fontWeight:'var(--weight-medium)'}}>{x.titulo}</div>
@@ -7796,7 +7820,7 @@ function AvisosVenda({lista,onFechar}){
     {lista.map(a=>(
       <div key={a.k} role="status" style={{background:'#FFFFFF',border:'1px solid var(--border-default)',borderLeft:'4px solid var(--status-success-fg)',borderRadius:14,
         padding:'10px 12px',display:'flex',gap:10,alignItems:'center',boxShadow:'0 18px 40px -14px rgba(31,24,42,.35)'}}>
-        <Thumb src={a.foto} alt={a.titulo} size={44}/>
+        <Thumb src={a.foto} alt={a.titulo} itemId={a.itemId||a.id} size={44}/>
         <div style={{flex:1,minWidth:0}}>
           <div style={{fontSize:11,fontWeight:800,color:'var(--status-success-fg)',letterSpacing:'.04em',textTransform:'uppercase'}}>Nova venda · {a.conta}</div>
           <div className="ell" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{a.titulo}</div>
@@ -7848,6 +7872,7 @@ function ViewAoVivo({contasAtivas,mentorado,uid}){
         }
       }
       ids.current={dia:diaRef.current,contas:contasKey,set:new Set(lista.map(p=>p.id))};
+      aprenderFotos(r);
       setDados({...r,hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})});setErr('');
     }catch(e){if(meu===req.current)setErr(e?.message||'falha');}
     finally{
@@ -8029,7 +8054,7 @@ function ViewAoVivo({contasAtivas,mentorado,uid}){
               <div>
                 {rankVis.map((p,i)=>(<div key={p.k} className="av-rank">
                   <span className="tab" style={{fontWeight:800,fontSize:16,color:i<3?'#FF590E':'#CBA8EF'}}>{i+1}º</span>
-                  <Thumb src={p.foto} alt={p.titulo} size={48}/>
+                  <Thumb src={p.foto} alt={p.titulo} itemId={p.itemId||p.id} size={48}/>
                   <div style={{minWidth:0}}>
                     <div className="av-tit">{p.titulo}</div>
                     <div style={{fontSize:12,color:'#CBA8EF',marginTop:2,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{[...p.contas].join(' · ')}</div>
@@ -8045,7 +8070,7 @@ function ViewAoVivo({contasAtivas,mentorado,uid}){
             {vendas.length===0&&<div style={{color:'#E5D3F7',fontSize:16}}>Nenhuma venda hoje ainda.</div>}
             {vendas.map((p,i)=>(<div key={p.id} className="av-feed" style={{background:i===0?'rgba(255,255,255,.14)':'transparent'}}>
               <span className="tab" style={{fontSize:14,color:'#E5D3F7'}}>{hora(p.dataISO)}</span>
-              <Thumb src={p.foto} alt={p.titulo} size={40}/>
+              <Thumb src={p.foto} alt={p.titulo} itemId={p.itemId||p.id} size={40}/>
               <div style={{minWidth:0}}>
                 <div className="av-tit">{p.titulo}</div>
                 <div style={{fontSize:12,color:'#CBA8EF'}}>{p.conta}{Number(p.qtde)>1?` · ${p.qtde} un`:''}</div>
@@ -8133,6 +8158,7 @@ function AppLogado({user,erroConexao}){
     const currentRequest=++requestId.current;
     const chave=chaveDados();
     const guardado=lerCache(chave);
+    if(guardado)aprenderFotos(guardado.r);
     if(guardado&&dados?._chave!==chave)setDados({...guardado.r,hora:guardado.hora,_chave:chave,_doCache:guardado.hora});
     setLoading(true);setErr('');
     try{
@@ -8140,6 +8166,7 @@ function AppLogado({user,erroConexao}){
       if(currentRequest!==requestId.current)return;
       const hora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
       // Mantém a lista de anúncios já conferida no ML (senão cada venda nova refaria a conferência)
+      aprenderFotos(r);
       setDados(d=>(d&&d._chave===chave&&d._anunciosAoVivo&&d._anunciosChave===chave)?{...r,hora,_chave:chave,anuncios:d.anuncios,_anunciosAoVivo:d._anunciosAoVivo,_anunciosChave:d._anunciosChave}:{...r,hora,_chave:chave});
       salvarCache(chave,{r,hora});
       if(!mentorado&&r.contas?.length){try{localStorage.setItem('mlContasAtivas',JSON.stringify(r.contas.filter(c=>c.ativa).map(c=>c.id)));}catch{}}
@@ -8167,6 +8194,7 @@ function AppLogado({user,erroConexao}){
       throw e;
     }
     const r=await callLongo('mlGetDados',{periodo,intervalo:periodo==='personalizado'?intervalo:null,contas:ligadas.length?ligadas:(contasAtivas.length?contasAtivas:null),comoUid},150);
+    aprenderFotos(r);
     const hora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
     const resumo=sync?.resumo||[];
     const falhas=resumo.filter(x=>x.erro).map(x=>({conta:x.conta,contaId:x.contaId,erro:x.erro}));
