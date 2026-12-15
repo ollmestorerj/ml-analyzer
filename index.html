@@ -8149,7 +8149,39 @@ function AppLogado({user,erroConexao}){
   }
   // Anuncios conferidos direto no Mercado Livre (ignora a copia guardada, que
   // so atualiza de madrugada). Troca so a lista de anuncios; o resto do periodo fica.
+  // Sincroniza os anúncios de TODAS as contas ligadas com o ML (uma conta por vez, no servidor,
+  // com novas tentativas) e depois lê a lista atualizada com os números do período da tela.
+  // Conta que der erro aparece com o motivo e mantém a última lista dela.
   async function atualizarAnunciosAoVivo(){
+    const ligadas=(dados?.contas||[]).filter(c=>c.ativa).map(c=>String(c.id));
+    const comoUid=mentorado?.uid||null;
+    let sync=null;
+    try{
+      for(let t=0;t<12;t++){
+        sync=await callLongo('mlAnunciosSincronizar',{comoUid,contas:ligadas.length?ligadas:null},290);
+        if(!sync?.emAndamento)break;
+        await new Promise(ok=>setTimeout(ok,5000)); // outra aba já está sincronizando: espera ela
+      }
+    }catch(e){
+      if(/not-found|not_found|unimplemented/i.test(String(e?.code||e?.message||'')))return atualizarAnunciosAoVivoAntigo();
+      throw e;
+    }
+    const r=await callLongo('mlGetDados',{periodo,intervalo:periodo==='personalizado'?intervalo:null,contas:ligadas.length?ligadas:(contasAtivas.length?contasAtivas:null),comoUid},150);
+    const hora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    const resumo=sync?.resumo||[];
+    const falhas=resumo.filter(x=>x.erro).map(x=>({conta:x.conta,contaId:x.contaId,erro:x.erro}));
+    const idsFalha=new Set(falhas.map(f=>String(f.contaId))),nomesFalha=new Set(falhas.map(f=>f.conta));
+    const daFalha=a=>idsFalha.has(String(a.contaId||''))||nomesFalha.has(String(a.conta||''));
+    // Anúncio excluído no ML fica guardado como finalizado: não entra na lista
+    const novos=(r.anuncios||[]).filter(a=>a.status!=='closed'&&!daFalha(a));
+    const manter=(dados?.anuncios||[]).filter(daFalha).map(a=>({...a,_copia:true}));
+    const lista=[...novos,...manter];
+    const usadas=resumo.filter(x=>!x.erro).map(x=>({id:x.contaId,nickname:x.conta}));
+    setDados(d=>d?{...d,anuncios:lista,_anunciosAoVivo:hora,_anunciosChave:chaveDados()}:d);
+    return {anuncios:lista,hora,falhas,contas:r.contas||dados?.contas||[],usadas};
+  }
+  // Caminho antigo (servidor sem a sincronização nova): busca tudo ao vivo
+  async function atualizarAnunciosAoVivoAntigo(){
     // Confere TODAS as contas ligadas (não só as marcadas no filtro do topo):
     // anúncio ativo de qualquer conta tem que aparecer aqui.
     const ligadas=(dados?.contas||[]).filter(c=>c.ativa).map(c=>String(c.id));
