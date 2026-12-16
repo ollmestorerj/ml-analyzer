@@ -8190,14 +8190,16 @@ function AppLogado({user,erroConexao}){
     if(periodo==='mes')return {from:h.slice(0,8)+'01',to:h};
     return {from:h,to:h};
   }
-  async function reconferirComML(){
-    if(reconf?.rodando)return;
-    const {from,to}=faixaPeriodo();
-    setReconf({rodando:true,msg:'Conferindo com o Mercado Livre…'});
+  async function reconferirComML(op={}){
+    if(reconfRodando.current)return;
+    reconfRodando.current=true;
+    const faixa=faixaPeriodo();
+    const from=op.from||faixa.from,to=op.to||faixa.to,contasSo=op.contas||null;
+    setReconf({rodando:true,msg:op.motivo||'Conferindo com o Mercado Livre…'});
     try{
       let offsets={},r=null,atual=0;
       for(let volta=0;volta<30;volta++){
-        r=await callLongo('mlReconferirPeriodo',{from,to,offsets,comoUid:mentorado?.uid||null},295);
+        r=await callLongo('mlReconferirPeriodo',{from,to,offsets,contas:contasSo,comoUid:mentorado?.uid||null},295);
         offsets=r.offsets||{};
         atual+=(r.contas||[]).reduce((a,c)=>a+(c.atualizados||0),0);
         if(r.terminou||(r.contas||[]).every(c=>c.terminou||c.erro))break;
@@ -8212,8 +8214,21 @@ function AppLogado({user,erroConexao}){
     }catch(e){
       const naoTem=/not-found|not_found|unimplemented/i.test(String(e?.code||e?.message||''));
       setReconf({rodando:false,erro:true,msg:naoTem?'Essa conferência entra depois do deploy das funções.':'Não consegui conferir agora: '+(e?.message||'erro')});
-    }
+    }finally{reconfRodando.current=false;}
   }
+  // Toda consulta de período fechado vem conferida com o ML (quantidade de vendas e de canceladas
+  // por conta). Não bateu: corrige sozinho só as contas que divergiram e recarrega. Uma vez por período.
+  const reconfRodando=useRef(false),confTentada=useRef(new Set());
+  useEffect(()=>{
+    const c=dados?.conferencia;
+    if(!c||c.ok||!c.divergentes?.length||loading||dados?._doCache)return;
+    const chave=`${c.de}_${c.ate}_${c.divergentes.join('-')}`;
+    if(confTentada.current.has(chave))return;
+    confTentada.current.add(chave);
+    const txt=c.contas.filter(x=>x.ok===false).map(x=>{const f=x.ml-x.indice,k=x.mlCanc-x.indiceCanc;
+      return `${x.conta}: ${f>0?`faltavam ${f} venda${f>1?'s':''}`:f<0?`${-f} a mais`:''}${f&&k?', ':''}${k?`${Math.abs(k)} cancelamento${Math.abs(k)>1?'s':''} novo${Math.abs(k)>1?'s':''}`:''}`;}).join(' · ');
+    reconferirComML({from:c.de,to:c.ate,contas:c.divergentes,motivo:`Conferi com o Mercado Livre e não bateu (${txt}). Corrigindo agora…`});
+  },[dados?.conferencia,loading]);
   // Sincroniza os anúncios de TODAS as contas ligadas com o ML (uma conta por vez, no servidor,
   // com novas tentativas) e depois lê a lista atualizada com os números do período da tela.
   // Conta que der erro aparece com o motivo e mantém a última lista dela.
@@ -8333,13 +8348,26 @@ function AppLogado({user,erroConexao}){
                 {dados.tempos?.total!=null&&` · ${(dados.tempos.total/1000).toFixed(1)}s`}
               </span>
             )}
-            {!loading&&dados&&<button type="button" onClick={reconferirComML} disabled={reconf?.rodando}
+            {!loading&&dados?.conferencia&&(()=>{const c=dados.conferencia;const ok=c.ok;const err=c.contas?.some(x=>x.ok===null);
+              return <span title={(c.contas||[]).map(x=>`${x.conta}: ML ${x.ml??'?'} vendas (${x.mlCanc??'?'} canceladas) · sistema ${x.indice} (${x.indiceCanc} canceladas)${x.erro?' · '+x.erro:''}`).join('\n')}
+                style={{display:'inline-flex',alignItems:'center',gap:4,color:ok?'var(--status-success-fg)':err?'var(--text-subtle)':'var(--status-warning-fg)',fontWeight:'var(--weight-semibold)'}}>
+                <Icon name={ok?'shield-check':err?'shield-question':'shield-alert'} size={12}/>{ok?'conferido com o ML':err?'conferência indisponível agora':'não bateu com o ML'}</span>;})()}
+            {!loading&&dados&&<button type="button" onClick={()=>reconferirComML()} disabled={reconf?.rodando}
               title="Confere este período com o Mercado Livre: puxa venda que faltou e atualiza cancelamento que chegou depois"
               style={{display:'inline-flex',alignItems:'center',gap:4,background:'none',border:'none',padding:0,cursor:reconf?.rodando?'wait':'pointer',
                 color:'var(--text-accent)',font:'inherit',fontWeight:'var(--weight-semibold)',textDecoration:'underline',textUnderlineOffset:2}}>
               <Icon name="refresh-cw" size={11}/>{reconf?.rodando?'Conferindo…':'Reconferir com o ML'}</button>}
             <span style={{marginLeft:'auto'}}>{rotuloPeriodo}</span>
           </div>}
+          {view!=='aovivo'&&!reconf?.rodando&&dados?.auditoria?.pendentes?.length>0&&(()=>{const p=dados.auditoria.pendentes;
+            const dm=d=>d.slice(8,10)+'/'+d.slice(5,7);
+            const dias=[...new Set(p.map(x=>x.dia))].sort();
+            return <Note tone="warning" icon="shield-alert">
+              <b>Conferência automática:</b> {p.length} dia{p.length>1?'s':''} não {p.length>1?'bateram':'bateu'} com o Mercado Livre e não deu para corrigir sozinho
+              ({p.slice(0,4).map(x=>`${x.conta} ${dm(x.dia)}: ML ${x.ml}, sistema ${x.indiceDepois??x.indice}`).join(' · ')}{p.length>4?' …':''}).
+              <button type="button" onClick={()=>reconferirComML({from:dias[0],to:dias[dias.length-1],contas:[...new Set(p.map(x=>x.contaId))],motivo:'Corrigindo os dias que não bateram…'})}
+                style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700}}>Corrigir agora</button>
+            </Note>;})()}
           {view!=='aovivo'&&reconf?.msg&&<Note tone={reconf.rodando?'neutral':reconf.erro?'warning':'success'} icon={reconf.rodando?'loader-circle':reconf.erro?'alert-triangle':'check-circle-2'}>
             {reconf.msg}{!reconf.rodando&&<button type="button" onClick={()=>setReconf(null)} style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit'}}>fechar</button>}
           </Note>}
