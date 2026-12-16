@@ -159,8 +159,10 @@ button:disabled{transform:none!important}
 .faixa-roxa{border-radius:18px;padding:26px 30px;background:linear-gradient(120deg,#340157 0%,#4F0188 55%,#7B2ECC 100%);color:#fff;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.25fr);gap:24px;align-items:end}
 .faixa-nums{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:24px;align-items:end}
 .faixa-rot{font-size:11px;color:#CBA8EF;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-.faixa-v{font-size:30px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px;color:#fff}
-.faixa-v1{font-size:44px}
+/* Tamanho do numero acompanha o espaco do quadro (nao encavala com valor de 6 digitos) */
+.faixa-nums>div{container-type:inline-size}
+.faixa-v{font-size:min(30px,11.5cqi);font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px;color:#fff;white-space:nowrap}
+.faixa-v1{font-size:min(44px,11cqi)}
 .faixa-cap{font-size:12px;color:#E5D3F7;margin-top:3px;line-height:1.4}
 .faixa-sinais{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#fff}
 .avisos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -184,7 +186,7 @@ button:disabled{transform:none!important}
 @media(max-width:600px){.aovivo-linha{grid-template-columns:44px 44px minmax(0,1fr) auto!important;gap:8px!important}.aovivo-conta{display:none}}
 .meta-topo{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px;align-items:center}
 @media(max-width:1100px){.faixa-roxa{grid-template-columns:1fr}.dash-c,.dash-c-sem-meta>div{grid-template-columns:1fr}}
-@media(max-width:760px){.faixa-roxa{padding:18px;border-radius:16px;gap:14px}.faixa-nums{grid-template-columns:1fr 1fr;gap:12px}.faixa-nums>div:first-child{grid-column:1/-1}.faixa-v{font-size:22px}.faixa-v1{font-size:34px}.faixa-sinais{font-size:12px}.avisos-grid{grid-template-columns:1fr}.kpi-regua{grid-template-columns:1fr 1fr}.meta-topo{grid-template-columns:1fr}.comp-pct{min-width:0}}
+@media(max-width:760px){.faixa-roxa{padding:18px;border-radius:16px;gap:14px}.faixa-nums{grid-template-columns:1fr 1fr;gap:12px}.faixa-nums>div:first-child{grid-column:1/-1}.faixa-v{font-size:min(22px,11.5cqi)}.faixa-v1{font-size:min(34px,11cqi)}.faixa-sinais{font-size:12px}.avisos-grid{grid-template-columns:1fr}.kpi-regua{grid-template-columns:1fr 1fr}.meta-topo{grid-template-columns:1fr}.comp-pct{min-width:0}}
 
 .attention-copy{display:flex;align-items:center;gap:10px;font-size:13px;min-width:0}
 .toolbar{margin-bottom:16px}.toolbar .fld{height:40px;padding:0 12px}
@@ -8176,6 +8178,42 @@ function AppLogado({user,erroConexao}){
   }
   // Anuncios conferidos direto no Mercado Livre (ignora a copia guardada, que
   // so atualiza de madrugada). Troca so a lista de anuncios; o resto do periodo fica.
+  // Reconfere o período com o Mercado Livre: puxa venda que faltou e atualiza cancelamento
+  // que chegou depois. Roda em partes (o servidor para a cada ~4 min e continua de onde parou).
+  const [reconf,setReconf]=useState(null); // {rodando, msg, erro}
+  function faixaPeriodo(){
+    const h=hojeISO(),d=n=>{const x=new Date(h+'T12:00:00-03:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10);};
+    if(periodo==='personalizado'&&intervalo?.from)return {from:intervalo.from,to:intervalo.to||intervalo.from};
+    if(periodo==='ontem')return {from:d(-1),to:d(-1)};
+    if(periodo==='7d')return {from:d(-6),to:h};
+    if(periodo==='30d')return {from:d(-29),to:h};
+    if(periodo==='mes')return {from:h.slice(0,8)+'01',to:h};
+    return {from:h,to:h};
+  }
+  async function reconferirComML(){
+    if(reconf?.rodando)return;
+    const {from,to}=faixaPeriodo();
+    setReconf({rodando:true,msg:'Conferindo com o Mercado Livre…'});
+    try{
+      let offsets={},r=null,atual=0;
+      for(let volta=0;volta<30;volta++){
+        r=await callLongo('mlReconferirPeriodo',{from,to,offsets,comoUid:mentorado?.uid||null},295);
+        offsets=r.offsets||{};
+        atual+=(r.contas||[]).reduce((a,c)=>a+(c.atualizados||0),0);
+        if(r.terminou||(r.contas||[]).every(c=>c.terminou||c.erro))break;
+        setReconf({rodando:true,msg:`Conferindo com o Mercado Livre… ${atual} venda${atual===1?'':'s'} corrigida${atual===1?'':'s'} até agora`});
+      }
+      const erros=(r?.contas||[]).filter(c=>c.erro);
+      await carregar(true);
+      setReconf({rodando:false,msg:erros.length
+        ?`Conferido, mas ${erros.map(c=>c.conta).join(', ')} deu erro no ML (${erros[0].erro}). Tente de novo em alguns minutos.`
+        :atual?`Pronto: ${atual} venda${atual===1?'':'s'} corrigida${atual===1?'':'s'} (faltando ou com cancelamento novo). Os números já estão atualizados.`
+        :'Pronto: tudo batia com o Mercado Livre.',erro:erros.length>0});
+    }catch(e){
+      const naoTem=/not-found|not_found|unimplemented/i.test(String(e?.code||e?.message||''));
+      setReconf({rodando:false,erro:true,msg:naoTem?'Essa conferência entra depois do deploy das funções.':'Não consegui conferir agora: '+(e?.message||'erro')});
+    }
+  }
   // Sincroniza os anúncios de TODAS as contas ligadas com o ML (uma conta por vez, no servidor,
   // com novas tentativas) e depois lê a lista atualizada com os números do período da tela.
   // Conta que der erro aparece com o motivo e mantém a última lista dela.
@@ -8295,8 +8333,16 @@ function AppLogado({user,erroConexao}){
                 {dados.tempos?.total!=null&&` · ${(dados.tempos.total/1000).toFixed(1)}s`}
               </span>
             )}
+            {!loading&&dados&&<button type="button" onClick={reconferirComML} disabled={reconf?.rodando}
+              title="Confere este período com o Mercado Livre: puxa venda que faltou e atualiza cancelamento que chegou depois"
+              style={{display:'inline-flex',alignItems:'center',gap:4,background:'none',border:'none',padding:0,cursor:reconf?.rodando?'wait':'pointer',
+                color:'var(--text-accent)',font:'inherit',fontWeight:'var(--weight-semibold)',textDecoration:'underline',textUnderlineOffset:2}}>
+              <Icon name="refresh-cw" size={11}/>{reconf?.rodando?'Conferindo…':'Reconferir com o ML'}</button>}
             <span style={{marginLeft:'auto'}}>{rotuloPeriodo}</span>
           </div>}
+          {view!=='aovivo'&&reconf?.msg&&<Note tone={reconf.rodando?'neutral':reconf.erro?'warning':'success'} icon={reconf.rodando?'loader-circle':reconf.erro?'alert-triangle':'check-circle-2'}>
+            {reconf.msg}{!reconf.rodando&&<button type="button" onClick={()=>setReconf(null)} style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit'}}>fechar</button>}
+          </Note>}
           {view==='aovivo'&&<ViewAoVivo contasAtivas={contasAtivas} mentorado={mentorado} uid={user.uid}/>}
           {view!=='aovivo'&&(err||erroConexao)&&<div role="alert" style={{marginBottom:'var(--layout-grid-gap)'}}>
             <Note tone="danger" icon="alert-octagon">{err||erroConexao}{dados&&<span> Os dados exibidos são da última atualização concluída.</span>}</Note>
