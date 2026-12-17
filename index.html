@@ -3016,6 +3016,7 @@ const METRICAS_SKU={
 
 function GradeSkus({dados,loading,limite=12,onVerTodos,rotuloPeriodo}){
   const [metrica,setMetrica]=useState('faturamento');
+  const [expandido,setExpandido]=useState(false);
   const todos=dados?.skus||[];
   const def=METRICAS_SKU[metrica];
 
@@ -3033,7 +3034,7 @@ function GradeSkus({dados,loading,limite=12,onVerTodos,rotuloPeriodo}){
       : (soma>0?((Number(x._v)||0)/soma)*100:0),
   }));
 
-  const exibidos=comFatia.slice(0,limite);
+  const exibidos=expandido?comFatia:comFatia.slice(0,limite);
 
   if(loading)return (
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))',gap:'var(--space-3)'}}>
@@ -3077,9 +3078,9 @@ function GradeSkus({dados,loading,limite=12,onVerTodos,rotuloPeriodo}){
           </button>;
         })}
 
-        {onVerTodos&&(
-          <Btn variant="neutral" size="sm" icon="list" onClick={onVerTodos} style={{marginLeft:'auto'}}>
-            Ver em tabela
+        {comFatia.length>limite&&(
+          <Btn variant="neutral" size="sm" icon={expandido?'chevron-up':'chevron-down'} onClick={()=>setExpandido(v=>!v)} style={{marginLeft:'auto'}}>
+            {expandido?'Mostrar menos':`Ver todos os ${NUM(comFatia.length)}`}
           </Btn>
         )}
       </div>
@@ -3137,9 +3138,16 @@ function GradeSkus({dados,loading,limite=12,onVerTodos,rotuloPeriodo}){
       )}
 
       {comFatia.length>limite&&(
-        <p style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:'var(--space-3)'}}>
-          Mostrando {limite} de {NUM(comFatia.length)} produtos ordenados por {def.label.toLowerCase()}.
-        </p>
+        <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:'var(--space-3)'}}>
+          <p style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>
+            Mostrando {NUM(exibidos.length)} de {NUM(comFatia.length)} produtos ordenados por {def.label.toLowerCase()}.
+          </p>
+          <button type="button" onClick={()=>setExpandido(v=>!v)}
+            style={{background:'none',border:'none',padding:0,cursor:'pointer',font:'inherit',fontSize:'var(--text-xs)',
+              fontWeight:'var(--weight-semibold)',color:'var(--text-accent)',textDecoration:'underline',textUnderlineOffset:2}}>
+            {expandido?'Mostrar só os primeiros':'Expandir e ver todos'}
+          </button>
+        </div>
       )}
     </div>
   );
