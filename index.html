@@ -3078,11 +3078,18 @@ function GradeSkus({dados,loading,limite=12,onVerTodos,rotuloPeriodo}){
           </button>;
         })}
 
-        {comFatia.length>limite&&(
-          <Btn variant="neutral" size="sm" icon={expandido?'chevron-up':'chevron-down'} onClick={()=>setExpandido(v=>!v)} style={{marginLeft:'auto'}}>
-            {expandido?'Mostrar menos':`Ver todos os ${NUM(comFatia.length)}`}
-          </Btn>
-        )}
+        <span style={{marginLeft:'auto',display:'inline-flex',gap:6,flexWrap:'wrap'}}>
+          {comFatia.length>limite&&(
+            <Btn variant="neutral" size="sm" icon={expandido?'chevron-up':'chevron-down'} onClick={()=>setExpandido(v=>!v)}>
+              {expandido?'Mostrar menos':`Ver todos os ${NUM(comFatia.length)}`}
+            </Btn>
+          )}
+          {onVerTodos&&(
+            <Btn variant="neutral" size="sm" icon="list" onClick={onVerTodos}>
+              Ver em tabela
+            </Btn>
+          )}
+        </span>
       </div>
 
       {/* Grade */}
