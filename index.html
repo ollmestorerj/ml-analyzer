@@ -8444,6 +8444,13 @@ function AppLogado({user,erroConexao}){
   // Toda consulta de período fechado vem conferida com o ML (quantidade de vendas e de canceladas
   // por conta). Não bateu: corrige sozinho só as contas que divergiram e recarrega. Uma vez por período.
   const reconfRodando=useRef(false),confTentada=useRef(new Set());
+  const autoConserto=useRef(0);
+  useEffect(()=>{
+    const cs=dados?.consertos;
+    if(!cs||loading||dados?._doCache)return;
+    if(cs.faltam>0&&autoConserto.current<4){autoConserto.current++;const t=setTimeout(()=>carregar(true),6000);return()=>clearTimeout(t);}
+    if(!cs.faltam)autoConserto.current=0;
+  },[dados?.consertos,loading]);
   useEffect(()=>{
     const c=dados?.conferencia;
     if(!c||c.ok||!c.divergentes?.length||loading||dados?._doCache)return;
@@ -8594,14 +8601,18 @@ function AppLogado({user,erroConexao}){
                 style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700}}>Corrigir agora</button>
             </Note>;})()}
           {['dashboard','pedidos','skus'].includes(view)&&!loading&&(()=>{
-            // Venda paga sem a tarifa do ML: o lucro dela aparece maior do que é. Avisa e oferece corrigir.
-            const sem=(dados?.pedidos||[]).filter(p=>p.status!=='cancelled'&&Number(p.valor)>0&&!(Number(p.tarifa)>0));
-            if(!sem.length)return null;
+            // Venda com informação faltando do ML (tarifa ou frete): o lucro dela não é confiável.
+            // O servidor tenta consertar em toda consulta; aqui só avisa o que ainda falta.
+            const sem=(dados?.pedidos||[]).filter(p=>p.status!=='cancelled'&&Number(p.valor)>0&&!p.tarifaConferida
+              &&((p.incompleto||[]).length>0||!(Number(p.tarifa)>0)));
+            const cs=dados?.consertos;
+            if(!sem.length)return cs?.consertadas>0?<Note tone="success" icon="check-circle-2">{NUM(cs.consertadas)} venda{cs.consertadas>1?'s':''} com tarifa ou frete faltando {cs.consertadas>1?'foram buscadas':'foi buscada'} de novo no Mercado Livre. Lucro e margem já recalculados.</Note>:null;
             const v=sem.reduce((a,p)=>a+Number(p.valor||0),0);
             return <Note tone="warning" icon="alert-triangle">
-              <b>{NUM(sem.length)} venda{sem.length>1?'s':''} sem a tarifa do Mercado Livre</b> ({BRL(v)} em vendas). Nessas, o lucro e a margem aparecem maiores do que são, porque a tarifa veio zerada do ML.
-              <button type="button" onClick={()=>reconferirComML({motivo:'Buscando de novo as vendas que vieram sem tarifa…'})} disabled={reconf?.rodando}
-                style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700}}>Buscar de novo no ML</button>
+              <b>{NUM(sem.length)} venda{sem.length>1?'s':''} ainda sem tarifa ou frete do Mercado Livre</b> ({BRL(v)} em vendas). O lucro e a margem dessas vendas ainda não são confiáveis.
+              {autoConserto.current<4?' Buscando de novo sozinho…':''}
+              <button type="button" onClick={()=>{autoConserto.current=0;carregar(true);}} disabled={loading}
+                style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700}}>Tentar agora</button>
             </Note>;})()}
           {view!=='aovivo'&&reconf?.msg&&<Note tone={reconf.rodando?'neutral':reconf.erro?'warning':'success'} icon={reconf.rodando?'loader-circle':reconf.erro?'alert-triangle':'check-circle-2'}>
             {reconf.msg}{!reconf.rodando&&<button type="button" onClick={()=>setReconf(null)} style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit'}}>fechar</button>}
