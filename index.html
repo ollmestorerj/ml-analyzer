@@ -8131,7 +8131,10 @@ function ViewReclamacoes({mentorado}){
   const carregar=async()=>{
     try{const r=await callLongo('mlReclamacoesDados',{comoUid},60);aprenderFotos(r?.reclamacoes);setD(r);setErr('');return r;}
     catch(e){const naoTem=/not-found|not_found|unimplemented/i.test(String(e?.code||e?.message||''));
-      setErr(naoTem?'A tela de reclamações entra depois do deploy das funções.':'Não consegui ler as reclamações: '+(e?.message||'erro'));return null;}
+      const semResposta=String(e?.message||'').trim().toLowerCase()==='internal';
+      setErr(naoTem?'A tela de reclamações entra depois do deploy das funções.'
+        :semResposta?'O servidor não respondeu a tela de reclamações. Normalmente é porque a função nova não subiu no deploy (confira se apareceu algum erro no final do deploy).'
+        :'Não consegui ler as reclamações: '+(e?.message||'erro'));return null;}
   };
   const sincronizar=async()=>{
     if(rodando.current)return;rodando.current=true;
