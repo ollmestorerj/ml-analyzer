@@ -7666,6 +7666,7 @@ const NAV=[
   {id:'pedidos',icon:'shopping-cart',label:'Pedidos',curto:'Pedidos',grupo:'vendas'},
   {id:'skus',icon:'boxes',label:'Por produto',curto:'Produtos',grupo:'vendas'},
   {id:'anuncios',icon:'package',label:'Anúncios',curto:'Anúncios',grupo:'vendas'},
+  {id:'reclamacoes',icon:'message-square-warning',label:'Reclamações',curto:'Reclamações',grupo:'vendas'},
   {id:'curva',soAdmin:true,icon:'git-compare',label:'Curva ABC',curto:'ABC'},
   {id:'full',icon:'warehouse',label:'Estoque Full',curto:'Full',grupo:'full'},
   {id:'coletas',soAdmin:true,icon:'calendar-clock',label:'Coletas Full',curto:'Coletas',grupo:'full'},
@@ -8087,6 +8088,207 @@ function ViewAoVivo({contasAtivas,mentorado,uid}){
   </div>);
 }
 const tvBtn={height:36,padding:'0 14px',borderRadius:10,border:'1px solid rgba(255,255,255,.35)',background:'rgba(255,255,255,.1)',color:'#fff',fontFamily:'inherit',fontWeight:700,fontSize:13,cursor:'pointer',whiteSpace:'nowrap'};
+/* ══ RECLAMAÇÕES ══════════════════════════════════════════════════
+   Tudo vem do que o servidor guardou do ML (mlReclamacoesDados). Os números
+   são contados aqui, a partir da mesma lista, para nada divergir entre os quadros. */
+const RC_MOTIVO={PNR:'Não recebido',PDD:'Diferente ou defeituoso',CS:'Compra cancelada',OUTRO:'Outro motivo',SEM:'Sem motivo'};
+const RC_RES={aberta:'Aberta',em_mediacao:'Em mediação',favor_vendedor:'A favor de vocês',resolvida_sem_custo:'Resolvida sem custo',
+  coberto_ml:'Coberto pelo ML',devolvido:'Produto devolvido',reembolso_parcial:'Reembolso parcial',prejuizo:'Prejuízo',outro:'Outro'};
+const RC_TOM={aberta:'warning',em_mediacao:'danger',favor_vendedor:'success',resolvida_sem_custo:'success',coberto_ml:'info',devolvido:'neutral',reembolso_parcial:'warning',prejuizo:'danger',outro:'neutral'};
+const RC_TAG={respondeu_24h:'Respondeu em até 24h',respondeu_depois_24h:'Respondeu depois de 24h',sem_resposta:'Não respondeu',
+  enviou_prova:'Enviou prova ou foto',pedimos_mediacao:'Vocês pediram mediação',foi_mediacao:'Foi para mediação',devolucao:'Aceitou devolução',
+  reembolsamos:'Vocês reembolsaram',reembolso_parcial:'Reembolso parcial'};
+const RC_IA={ofereceu_troca:'Ofereceu troca',ofereceu_devolucao:'Ofereceu devolução',ofereceu_reembolso_parcial:'Ofereceu reembolso parcial',
+  ofereceu_reembolso_total:'Ofereceu reembolso total',explicou_uso_do_produto:'Explicou como usar o produto',enviou_rastreio_ou_prova:'Mandou rastreio ou prova',
+  pediu_fotos_ao_comprador:'Pediu fotos ao comprador',prometeu_reenvio:'Prometeu reenviar',nao_negociou:'Não negociou',outra:'Outra abordagem'};
+// "Bom resultado" = não custou para vocês e não pesou na reputação
+const rcBom=c=>['favor_vendedor','resolvida_sem_custo','coberto_ml'].includes(c.resultado)&&c.afetaReputacao!==true;
+const rcFechada=c=>c.status==='closed';
+const rcDataCurta=iso=>{try{return new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',timeZone:'America/Sao_Paulo'});}catch{return '—';}};
+const rcDataHora=iso=>{try{return new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});}catch{return '—';}};
+
+function ViewReclamacoes({mentorado}){
+  const [d,setD]=useState(null),[err,setErr]=useState(''),[sync,setSync]=useState(null);
+  const [periodo,setPeriodo]=useState('90d'),[contasSel,setContasSel]=useState([]),[aberto,setAberto]=useState(null);
+  const [verProdutos,setVerProdutos]=useState(false),[verTodas,setVerTodas]=useState(false),[filtroRes,setFiltroRes]=useState('todas');
+  const rodando=useRef(false);
+  const comoUid=mentorado?.uid||null;
+  const carregar=async()=>{
+    try{const r=await callLongo('mlReclamacoesDados',{comoUid},60);aprenderFotos(r?.reclamacoes);setD(r);setErr('');return r;}
+    catch(e){const naoTem=/not-found|not_found|unimplemented/i.test(String(e?.code||e?.message||''));
+      setErr(naoTem?'A tela de reclamações entra depois do deploy das funções.':'Não consegui ler as reclamações: '+(e?.message||'erro'));return null;}
+  };
+  const sincronizar=async()=>{
+    if(rodando.current)return;rodando.current=true;
+    setSync({rodando:true,msg:'Buscando as reclamações no Mercado Livre…'});
+    try{
+      let r=null,voltas=0;
+      for(;voltas<25;voltas++){
+        r=await callLongo('mlReclamacoesSincronizar',{comoUid},295);
+        if(r?.emAndamento){setSync({rodando:true,msg:'Já tem uma busca rodando, aguardando ela terminar…'});await new Promise(ok=>setTimeout(ok,6000));continue;}
+        const at=(r?.resumo||[]).reduce((a,x)=>a+(x.atualizadas||0),0);
+        if(r?.terminou)break;
+        setSync({rodando:true,msg:`Buscando as reclamações no Mercado Livre… (${at} lidas nesta etapa, continua)`});
+        await carregar();
+      }
+      const erros=(r?.resumo||[]).filter(x=>x.erro);
+      await carregar();
+      setSync({rodando:false,erro:erros.length>0,msg:erros.length?`Atualizado, mas ${erros.map(x=>`${x.conta}: ${x.erro}`).join(' · ')}`:'Reclamações atualizadas com o Mercado Livre.'});
+    }catch(e){
+      const naoTem=/not-found|not_found|unimplemented/i.test(String(e?.code||e?.message||''));
+      setSync({rodando:false,erro:true,msg:naoTem?'A busca de reclamações entra depois do deploy das funções.':'Não consegui buscar agora: '+(e?.message||'erro')});
+    }finally{rodando.current=false;}
+  };
+  useEffect(()=>{(async()=>{const r=await carregar();
+    // Primeira vez (nenhuma conta sincronizada): já busca sozinho
+    if(r&&(r.contas||[]).filter(c=>c.ativa).every(c=>!c.sync?.historicoCompleto)&&!r.rodando)sincronizar();})();},[comoUid]);
+
+  if(err)return <div style={{padding:'var(--space-5) 0'}}><Note tone="warning" icon="alert-triangle">{err}</Note></div>;
+  if(!d)return <div style={{padding:'var(--space-5) 0',color:'var(--text-muted)'}}>Carregando reclamações…</div>;
+
+  const contas=(d.contas||[]).filter(c=>c.ativa);
+  const dias={'30d':30,'90d':90,'180d':180,'12m':365}[periodo];
+  const desde=dias?Date.now()-dias*86400000:0;
+  const nomeSel=contasSel.length?contasSel:contas.map(c=>c.id);
+  const base=(d.reclamacoes||[]).filter(c=>nomeSel.includes(String(c.contaId))&&(!desde||new Date(c.abertaEm).getTime()>=desde));
+  const abertas=base.filter(c=>c.status!=='closed').sort((a,b)=>String((a.prazos||[]).map(p=>p.ate).sort()[0]||'9').localeCompare(String((b.prazos||[]).map(p=>p.ate).sort()[0]||'9')));
+  const emMed=abertas.filter(c=>c.etapa==='dispute');
+  const fechadas=base.filter(rcFechada);
+  const cont=k=>fechadas.filter(c=>c.resultado===k).length;
+  const pctF=n=>fechadas.length?n/fechadas.length*100:null;
+  const favor=cont('favor_vendedor')+cont('resolvida_sem_custo');
+  const prej=fechadas.filter(c=>c.resultado==='prejuizo');
+  const valorPrej=prej.reduce((a,c)=>a+(Number(c.venda?.valor)||0),0);
+  const prejSemValor=prej.filter(c=>!(Number(c.venda?.valor)>0)).length;
+  const afetando=base.filter(c=>c.afetaReputacao===true).length;
+  const semInfoRep=base.filter(c=>c.afetaReputacao==null).length;
+
+  // Por produto
+  const porProd={};
+  base.forEach(c=>{const k=c.venda?.itemId||c.venda?.titulo||'sem-venda';const r=porProd[k]||(porProd[k]={k,titulo:c.venda?.titulo||'Venda não identificada',foto:c.venda?.foto,itemId:c.venda?.itemId,n:0,abertas:0,prej:0,valorPrej:0,motivos:{}});
+    r.n++;if(c.status!=='closed')r.abertas++;if(c.resultado==='prejuizo'){r.prej++;r.valorPrej+=Number(c.venda?.valor)||0;}r.motivos[c.motivo]=(r.motivos[c.motivo]||0)+1;});
+  const produtos=Object.values(porProd).sort((a,b)=>b.n-a.n||b.valorPrej-a.valorPrej);
+
+  // Guia: o que funcionou, por motivo, só com reclamações fechadas
+  const guia=['PNR','PDD','CS','OUTRO'].map(m=>{
+    const fm=fechadas.filter(c=>c.motivo===m);if(!fm.length)return null;
+    const taxa=l=>l.length?l.filter(rcBom).length/l.length*100:null;
+    const linhas=[];
+    Object.keys(RC_TAG).forEach(t=>{const l=fm.filter(c=>(c.tags||[]).includes(t));if(l.length)linhas.push({k:'t:'+t,nome:RC_TAG[t],n:l.length,taxa:taxa(l)});});
+    Object.keys(RC_IA).forEach(t=>{const l=fm.filter(c=>c.ia?.abordagem===t);if(l.length)linhas.push({k:'i:'+t,nome:RC_IA[t],n:l.length,taxa:taxa(l),ia:true});});
+    linhas.sort((a,b)=>(b.n>=5)-(a.n>=5)||(b.taxa??-1)-(a.taxa??-1)||b.n-a.n);
+    return {m,n:fm.length,taxa:taxa(fm),linhas};
+  }).filter(Boolean);
+
+  const listaFiltro=base.filter(c=>filtroRes==='todas'||c.resultado===filtroRes||(filtroRes==='abertas'&&c.status!=='closed')).sort((a,b)=>String(b.abertaEm).localeCompare(String(a.abertaEm)));
+  const kpi=(rot,val,cap,tom)=>(<div style={{background:'var(--surface-card)',border:'1px solid var(--border-default)',borderRadius:'var(--radius-lg)',padding:'14px 16px',minWidth:0}}>
+    <div style={{fontSize:'var(--text-2xs)',fontWeight:'var(--weight-bold)',letterSpacing:'.06em',textTransform:'uppercase',color:'var(--text-muted)'}}>{rot}</div>
+    <div className="tab" style={{fontSize:26,fontWeight:800,color:tom||'var(--text-strong)',lineHeight:1.15,marginTop:4,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{val}</div>
+    {cap&&<div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:2}}>{cap}</div>}
+  </div>);
+  const prazoTxt=c=>{const p=(c.prazos||[]).filter(x=>x.ate).sort((a,b)=>a.ate.localeCompare(b.ate))[0];if(!p)return null;
+    const h=(new Date(p.ate)-Date.now())/3600000;return {txt:h<0?'prazo vencido':h<24?`vence em ${Math.max(1,Math.round(h))}h`:`vence ${rcDataCurta(p.ate)}`,urg:h<24,obrig:p.obrigatoria};};
+  const linhaRec=(c)=>{const pz=prazoTxt(c);const ab=aberto===c.id;return (<div key={c.id} style={{borderTop:'1px solid var(--border-subtle)'}}>
+    <button type="button" onClick={()=>setAberto(ab?null:c.id)} style={{all:'unset',cursor:'pointer',display:'grid',gridTemplateColumns:'44px minmax(0,1fr) auto',gap:12,alignItems:'center',padding:'10px 4px',width:'100%',boxSizing:'border-box'}}>
+      <Thumb src={c.venda?.foto} alt={c.venda?.titulo} itemId={c.venda?.itemId} size={44}/>
+      <div style={{minWidth:0}}>
+        <div className="ell" style={{fontWeight:'var(--weight-semibold)',color:'var(--text-strong)',fontSize:'var(--text-sm)'}}>{c.venda?.titulo||'Venda não identificada'}</div>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center',marginTop:3,fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>
+          <Badge tone={RC_TOM[c.resultado]||'neutral'} dot>{RC_RES[c.resultado]||c.resultado}</Badge>
+          <span>{RC_MOTIVO[c.motivo]||c.motivo}</span><span>· {c.conta}</span><span>· aberta {rcDataCurta(c.abertaEm)}</span>
+          {c.afetaReputacao===true&&<Badge tone="danger">afeta reputação</Badge>}
+          {pz&&<Badge tone={pz.urg?'danger':'warning'}>{pz.txt}{pz.obrig?' · obrigatório':''}</Badge>}
+        </div>
+      </div>
+      <span className="tab" style={{fontWeight:'var(--weight-bold)',color:'var(--text-strong)',fontSize:'var(--text-sm)'}}>{c.venda?.valor?BRL(c.venda.valor):'—'}</span>
+    </button>
+    {ab&&<div style={{padding:'0 4px 14px 60px',display:'flex',flexDirection:'column',gap:8,fontSize:'var(--text-xs)',color:'var(--text-body)'}}>
+      <div>Reclamação <b className="tab">{c.id}</b> · venda <b className="tab">{c.venda?.orderId||c.recursoId||'—'}</b> · motivo do ML <b>{c.motivoId||'—'}</b>{c.resolucao?.motivo?<> · resolução <b>{c.resolucao.motivo}</b>{c.resolucao.fechadaPor?` (fechada por ${c.resolucao.fechadaPor})`:''}</>:null}{c.resolucao?.coberturaML===true?' · cobertura do ML aplicada':''}</div>
+      <div>O que vocês fizeram: {(c.tags||[]).map(t=>RC_TAG[t]||t).join(' · ')||'—'}{c.horasPrimeiraResposta!=null?` · 1ª resposta em ${NUM(c.horasPrimeiraResposta)}h`:''}{c.ia?.resumo?<> · <i>{c.ia.resumo}</i></>:null}</div>
+      {c.afetaReputacao==null&&<div style={{color:'var(--text-muted)'}}>O ML não informou se esta reclamação afeta a reputação.</div>}
+      {!c.detalheOk&&<div style={{color:'var(--status-warning-fg)'}}>O histórico desta reclamação não veio completo do ML; tenta de novo na próxima atualização.</div>}
+      {(c.mensagens||[]).length>0&&<div style={{display:'flex',flexDirection:'column',gap:4,maxHeight:220,overflow:'auto',background:'var(--surface-sunken)',borderRadius:'var(--radius-md)',padding:8}}>
+        {c.mensagens.map((m,i)=><div key={i}><b>{m.de==='respondent'?'Vocês':m.de==='complainant'?'Comprador':'Mediador'}</b> <span style={{color:'var(--text-muted)'}}>{rcDataHora(m.data)}</span>{m.anexos?` · ${m.anexos} anexo${m.anexos>1?'s':''}`:''}<div>{m.texto||'(sem texto)'}</div></div>)}
+      </div>}
+    </div>}
+  </div>);};
+
+  return (<div style={{display:'flex',flexDirection:'column',gap:'var(--space-4)',padding:'var(--space-4) 0'}}>
+    <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
+      {[['30d','30 dias'],['90d','90 dias'],['180d','6 meses'],['12m','12 meses'],['tudo','Tudo']].map(([k,n])=><Btn key={k} size="sm" variant={periodo===k?'secondary':'neutral'} onClick={()=>setPeriodo(k)}>{n}</Btn>)}
+      <span style={{width:8}}/>
+      {contas.map(c=>{const on=!contasSel.length||contasSel.includes(c.id);return <Btn key={c.id} size="sm" variant={on?'secondary':'neutral'} onClick={()=>setContasSel(a=>{const at=a.length?a:contas.map(x=>x.id);const n=at.includes(c.id)?at.filter(x=>x!==c.id):[...at,c.id];return n.length===contas.length||!n.length?[]:n;})}>{c.nickname}</Btn>;})}
+      <span style={{marginLeft:'auto'}}/>
+      <Btn size="sm" icon="refresh-cw" onClick={sincronizar} disabled={sync?.rodando}>{sync?.rodando?'Buscando…':'Atualizar com o ML'}</Btn>
+    </div>
+    {sync?.msg&&<Note tone={sync.rodando?'neutral':sync.erro?'warning':'success'} icon={sync.rodando?'loader-circle':sync.erro?'alert-triangle':'check-circle-2'}>{sync.msg}</Note>}
+    {contas.filter(c=>c.sync?.erro).map(c=><Note key={c.id} tone="warning" icon="alert-triangle"><b>{c.nickname}:</b> {c.sync.erro}</Note>)}
+    <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>
+      {d.ultima?`Última atualização com o ML: ${rcDataHora(d.ultima)}.`:'Ainda não atualizado com o ML.'} {contas.map(c=>`${c.nickname}: ${c.sync?.historicoCompleto?'histórico completo':c.sync?'carregando histórico':'não buscado'}`).join(' · ')}
+    </div>
+
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(170px,1fr))',gap:10}}>
+      {kpi('Reclamações',NUM(base.length),`${NUM(fechadas.length)} fechadas`)}
+      {kpi('Abertas',NUM(abertas.length),`${NUM(emMed.length)} em mediação`,abertas.length?'var(--status-warning-fg)':undefined)}
+      {kpi('A favor de vocês',PCT(pctF(favor)),`${NUM(favor)} das fechadas`,'var(--status-success-fg)')}
+      {kpi('Cobertas pelo ML',PCT(pctF(cont('coberto_ml'))),`${NUM(cont('coberto_ml'))} · comprador reembolsado, ML cobriu vocês`)}
+      {kpi('Prejuízo',PCT(pctF(prej.length)),`${NUM(prej.length)} · ${BRL(valorPrej)} em vendas${prejSemValor?` (+${prejSemValor} sem valor)`:''}`,prej.length?'var(--status-danger-fg)':undefined)}
+      {kpi('Devolvidas',PCT(pctF(cont('devolvido'))),`${NUM(cont('devolvido'))} · produto voltou`)}
+      {kpi('Afetando reputação',NUM(afetando),semInfoRep?`${NUM(semInfoRep)} sem essa informação do ML`:'das reclamações do período',afetando?'var(--status-danger-fg)':undefined)}
+    </div>
+    <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>As porcentagens são sobre as reclamações fechadas do período. "Prejuízo" é quando o dinheiro voltou ao comprador sem o produto voltar e sem cobertura do ML; o valor é o da venda (não inclui frete). Reembolso parcial: {NUM(cont('reembolso_parcial'))}. Outras: {NUM(cont('outro'))}.</div>
+
+    {abertas.length>0&&<Card title={`Precisam de atenção · ${abertas.length}`} subtitle="Abertas, da que vence primeiro para a última" icon="alarm-clock">
+      {abertas.slice(0,15).map(linhaRec)}
+    </Card>}
+
+    <Card title="O que funcionou com vocês" subtitle="Reclamações fechadas, por motivo: em quantas cada ação terminou bem (sem custo para vocês e sem afetar a reputação)" icon="lightbulb">
+      {!guia.length&&<div style={{color:'var(--text-muted)',fontSize:'var(--text-sm)'}}>Ainda não há reclamações fechadas no período para comparar.</div>}
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))',gap:14}}>
+        {guia.map(g=>(<div key={g.m} style={{border:'1px solid var(--border-subtle)',borderRadius:'var(--radius-lg)',padding:12,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'baseline'}}>
+            <b style={{color:'var(--text-strong)'}}>{RC_MOTIVO[g.m]}</b>
+            <span className="tab" style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>{g.n} casos · {PCT(g.taxa)} terminaram bem</span>
+          </div>
+          <div style={{display:'flex',flexDirection:'column',gap:6,marginTop:8}}>
+            {g.linhas.map(l=>{const melhor=l.taxa!=null&&g.taxa!=null&&l.taxa>g.taxa+5,pior=l.taxa!=null&&g.taxa!=null&&l.taxa<g.taxa-5;return (<div key={l.k} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) 56px 64px',gap:8,alignItems:'center',fontSize:'var(--text-xs)'}}>
+              <span className="ell" title={l.ia?'Classificado pela IA lendo a conversa':'Tirado do histórico da reclamação'}>{l.nome}{l.ia?' ✦':''}</span>
+              <span className="tab" style={{color:'var(--text-muted)',textAlign:'right'}}>{l.n} caso{l.n>1?'s':''}</span>
+              <span className="tab" style={{textAlign:'right',fontWeight:'var(--weight-bold)',color:l.n<5?'var(--text-muted)':melhor?'var(--status-success-fg)':pior?'var(--status-danger-fg)':'var(--text-strong)'}}>{PCT(l.taxa)}</span>
+            </div>);})}
+          </div>
+        </div>))}
+      </div>
+      <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',marginTop:10}}>Verde: acima da média daquele motivo; vermelho: abaixo. Com menos de 5 casos o número fica cinza, porque ainda não dá para confiar. ✦ = abordagem lida pela IA na conversa. Mostra o que andou junto com resultado bom, não prova que foi a causa. O que foi combinado fora do Mercado Livre não aparece.</div>
+    </Card>
+
+    <Card title="Por produto" subtitle="Quais produtos mais geram reclamação no período" icon="boxes">
+      {!produtos.length&&<div style={{color:'var(--text-muted)',fontSize:'var(--text-sm)'}}>Nenhuma reclamação no período.</div>}
+      {(verProdutos?produtos:produtos.slice(0,8)).map(p=>(<div key={p.k} style={{display:'grid',gridTemplateColumns:'44px minmax(0,1fr) auto',gap:12,alignItems:'center',padding:'8px 0',borderTop:'1px solid var(--border-subtle)'}}>
+        <Thumb src={p.foto} alt={p.titulo} itemId={p.itemId} size={44}/>
+        <div style={{minWidth:0}}>
+          <div className="ell" style={{fontWeight:'var(--weight-semibold)',fontSize:'var(--text-sm)',color:'var(--text-strong)'}}>{p.titulo}</div>
+          <div style={{fontSize:'var(--text-xs)',color:'var(--text-muted)'}}>{Object.entries(p.motivos).map(([m,n])=>`${RC_MOTIVO[m]||m}: ${n}`).join(' · ')}{p.abertas?` · ${p.abertas} aberta${p.abertas>1?'s':''}`:''}</div>
+        </div>
+        <div style={{textAlign:'right'}}>
+          <div className="tab" style={{fontWeight:800,fontSize:18,color:'var(--text-strong)'}}>{p.n}</div>
+          {p.prej>0&&<div className="tab" style={{fontSize:'var(--text-xs)',color:'var(--status-danger-fg)'}}>{p.prej} prejuízo · {BRL(p.valorPrej)}</div>}
+        </div>
+      </div>))}
+      {produtos.length>8&&<div style={{marginTop:8}}><Btn size="sm" variant="neutral" onClick={()=>setVerProdutos(v=>!v)}>{verProdutos?'Mostrar menos':`Ver todos os ${produtos.length} produtos`}</Btn></div>}
+    </Card>
+
+    <Card title="Todas as reclamações" subtitle="Clique para ver o que aconteceu e a conversa" icon="list"
+      action={<select value={filtroRes} onChange={e=>setFiltroRes(e.target.value)} style={{height:34,borderRadius:'var(--radius-md)',border:'1px solid var(--border-default)',padding:'0 10px',font:'inherit',fontSize:'var(--text-sm)',background:'var(--surface-card)'}}>
+        <option value="todas">Todos os resultados</option><option value="abertas">Abertas</option>
+        {Object.entries(RC_RES).filter(([k])=>!['aberta','em_mediacao'].includes(k)).map(([k,n])=><option key={k} value={k}>{n}</option>)}
+      </select>}>
+      {!listaFiltro.length&&<div style={{color:'var(--text-muted)',fontSize:'var(--text-sm)'}}>Nada neste filtro.</div>}
+      {(verTodas?listaFiltro:listaFiltro.slice(0,25)).map(linhaRec)}
+      {listaFiltro.length>25&&<div style={{marginTop:8}}><Btn size="sm" variant="neutral" onClick={()=>setVerTodas(v=>!v)}>{verTodas?'Mostrar menos':`Ver todas as ${listaFiltro.length}`}</Btn></div>}
+    </Card>
+  </div>);
+}
 /* ══ APP LOGADO ═════════════════════════════════════════════ */
 function AppLogado({user,erroConexao}){
   const [view,setView]=useState('dashboard');
@@ -8305,7 +8507,7 @@ function AppLogado({user,erroConexao}){
             {isMobile&&<IconBtn icon="menu" label="Abrir menu" onClick={()=>setDrawer(true)}/>}
             <h1 className="ell" style={{fontSize:isMobile?'var(--text-lg)':'var(--text-xl)',fontWeight:'var(--weight-extrabold)',color:'var(--text-strong)',letterSpacing:'0'}}>{titulo}</h1>
           </div>
-          {view!=='aovivo'&&<div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',flexShrink:0}}>
+          {view!=='aovivo'&&view!=='reclamacoes'&&<div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',flexShrink:0}}>
             {dados?.hora&&!isMobile&&<span className="tab" style={{fontSize:'var(--text-xs)',color:'var(--text-subtle)'}}>Atualizado {dados.hora}</span>}
             {isMobile
               ? <IconBtn icon="refresh-cw" label="Atualizar" onClick={carregar} disabled={loading}/>
@@ -8334,7 +8536,7 @@ function AppLogado({user,erroConexao}){
 
         <main style={{flex:1,padding:isMobile?'var(--layout-gutter-mobile)':'var(--layout-gutter)',
           maxWidth:'var(--layout-max-content)',width:'100%',minWidth:0,animation:'rise var(--duration-slow) var(--ease-out)'}}>
-          {view!=='aovivo'&&<div className="workspace-status" role="status" aria-live="polite">
+          {view!=='aovivo'&&view!=='reclamacoes'&&<div className="workspace-status" role="status" aria-live="polite">
             <span className={loading?'spin':undefined}><Icon name={loading?'loader-circle':err?'circle-alert':'circle-check'} size={14} color={err?'var(--status-danger-fg)':'var(--text-accent)'}/></span>
             <span>{loading?(dados?._doCache&&dados._chave===chaveDados()?<>Mostrando os números de <time>{dados._doCache}</time> · atualizando…</>:'Atualizando dados…'):err?'Atualização não concluída':dados?.hora?<>Dados recebidos às <time>{dados.hora}</time></>:'Aguardando dados'}</span>
             {dados?.origem&&!loading&&(
@@ -8372,6 +8574,7 @@ function AppLogado({user,erroConexao}){
             {reconf.msg}{!reconf.rodando&&<button type="button" onClick={()=>setReconf(null)} style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit'}}>fechar</button>}
           </Note>}
           {view==='aovivo'&&<ViewAoVivo contasAtivas={contasAtivas} mentorado={mentorado} uid={user.uid}/>}
+          {view==='reclamacoes'&&<ViewReclamacoes mentorado={mentorado}/>}
           {view!=='aovivo'&&(err||erroConexao)&&<div role="alert" style={{marginBottom:'var(--layout-grid-gap)'}}>
             <Note tone="danger" icon="alert-octagon">{err||erroConexao}{dados&&<span> Os dados exibidos são da última atualização concluída.</span>}</Note>
             {err&&<div style={{marginTop:8}}><Btn variant="neutral" icon="refresh-cw" disabled={loading} onClick={carregar}>Tentar novamente</Btn></div>}
