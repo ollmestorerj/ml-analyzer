@@ -969,11 +969,11 @@ function TabelaPedidos({pedidos,loading,multiConta,onRefresh,onIrParaAnuncios,pa
   const pg = usePaginacao(filtrados, [resetKey, pedidos?.length,filtro,ordem]);
   const linhas = paginar ? pg.fatia : filtrados;
   const GRID=multiConta
-    ? '52px minmax(0,1fr) 84px 140px 96px 92px 48px 96px 84px 84px 84px 108px'
-    : '52px minmax(0,1fr) 140px 96px 92px 48px 96px 84px 84px 84px 108px';
+    ? '52px minmax(0,1fr) 84px 140px 96px 92px 48px 96px 84px 84px 84px 84px 108px'
+    : '52px minmax(0,1fr) 140px 96px 92px 48px 96px 84px 84px 84px 84px 108px';
   const HEADS=multiConta
-    ? ['','Título','Conta','Venda','SKU','Data','Qtd','Valor','Tarifa','Frete','Custo','Lucro']
-    : ['','Título','Venda','SKU','Data','Qtd','Valor','Tarifa','Frete','Custo','Lucro'];
+    ? ['','Título','Conta','Venda','SKU','Data','Qtd','Valor','Tarifa','Frete','Imposto','Custo','Lucro']
+    : ['','Título','Venda','SKU','Data','Qtd','Valor','Tarifa','Frete','Imposto','Custo','Lucro'];
   if(loading)return (
     <Card pad={false}>
       {[...Array(5)].map((_,i)=>(
@@ -994,7 +994,7 @@ function TabelaPedidos({pedidos,loading,multiConta,onRefresh,onIrParaAnuncios,pa
       </div>
     <Card pad={false}>
       <div className="data-scroll">
-      <div className="data-grid" style={{minWidth:multiConta?1240:1140}}>
+      <div className="data-grid" style={{minWidth:multiConta?1330:1230}}>
         <div className="data-head" style={{display:'grid',gridTemplateColumns:GRID,gap:8,padding:'12px var(--layout-card-pad)',
           background:'linear-gradient(180deg,var(--surface-sunken),#fff)',borderBottom:'1px solid var(--border-default)',position:'sticky',top:0,zIndex:2}}>
           {HEADS.map((h,i)=><THead key={i} align={i>=HEADS.length-6&&h?'right':'left'}>{h}</THead>)}
@@ -1015,6 +1015,11 @@ function TabelaPedidos({pedidos,loading,multiConta,onRefresh,onIrParaAnuncios,pa
             <div data-label="Valor" className="tab" style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)',textAlign:'right'}}>{BRL(p.valor)}</div>
             <div data-label="Tarifa" className="tab so-desktop" style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',textAlign:'right'}}>{BRL(p.tarifa)}</div>
             <div data-label="Frete" className="tab so-desktop" style={{fontSize:'var(--text-xs)',color:'var(--status-warning-fg)',textAlign:'right'}}>{BRL(p.frete)}</div>
+            <div data-label="Imposto" className="tab so-desktop" title={p.valor>0&&p.imposto!=null?`${PCT(p.imposto/p.valor*100)} do valor, pelo cadastro do produto`:undefined}
+              style={{fontSize:'var(--text-xs)',color:'var(--text-muted)',textAlign:'right',display:'flex',flexDirection:'column',alignItems:'flex-end'}}>
+              <span>{BRL(p.imposto)}</span>
+              {p.valor>0&&p.imposto>0&&<span style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)'}}>{PCT(p.imposto/p.valor*100)}</span>}
+            </div>
             <div data-label="Custo" className="so-desktop" style={{textAlign:'right'}}><CustoDisplay valor={p.custo} onIrParaAnuncios={onIrParaAnuncios}/></div>
             <div data-label="Lucro / margem" className="profit-cell" style={{display:'flex',flexDirection:'column',gap:2,alignItems:'flex-end'}}>
               {p.temCusto?(
