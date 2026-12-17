@@ -8593,6 +8593,16 @@ function AppLogado({user,erroConexao}){
               <button type="button" onClick={()=>reconferirComML({from:dias[0],to:dias[dias.length-1],contas:[...new Set(p.map(x=>x.contaId))],motivo:'Corrigindo os dias que não bateram…'})}
                 style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700}}>Corrigir agora</button>
             </Note>;})()}
+          {['dashboard','pedidos','skus'].includes(view)&&!loading&&(()=>{
+            // Venda paga sem a tarifa do ML: o lucro dela aparece maior do que é. Avisa e oferece corrigir.
+            const sem=(dados?.pedidos||[]).filter(p=>p.status!=='cancelled'&&Number(p.valor)>0&&!(Number(p.tarifa)>0));
+            if(!sem.length)return null;
+            const v=sem.reduce((a,p)=>a+Number(p.valor||0),0);
+            return <Note tone="warning" icon="alert-triangle">
+              <b>{NUM(sem.length)} venda{sem.length>1?'s':''} sem a tarifa do Mercado Livre</b> ({BRL(v)} em vendas). Nessas, o lucro e a margem aparecem maiores do que são, porque a tarifa veio zerada do ML.
+              <button type="button" onClick={()=>reconferirComML({motivo:'Buscando de novo as vendas que vieram sem tarifa…'})} disabled={reconf?.rodando}
+                style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700}}>Buscar de novo no ML</button>
+            </Note>;})()}
           {view!=='aovivo'&&reconf?.msg&&<Note tone={reconf.rodando?'neutral':reconf.erro?'warning':'success'} icon={reconf.rodando?'loader-circle':reconf.erro?'alert-triangle':'check-circle-2'}>
             {reconf.msg}{!reconf.rodando&&<button type="button" onClick={()=>setReconf(null)} style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit'}}>fechar</button>}
           </Note>}
