@@ -2592,6 +2592,9 @@ function PainelHistoricoCusto({sku,itemId,titulo,custoAtual,impostoAtual,novoCus
 }
 
 
+function msgCurta(e){const m=String(e?.message||e||'');
+  if(!m||/[{}]|ML \d{3}|internal|deadline|timeout|fetch|network|\bat\b .*\(/i.test(m)||m.length>140)return 'Não consegui atualizar agora. Tente de novo.';
+  return m;}
 function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,somenteLeitura=false,onAtualizarAnuncios}){
   const [sync,setSync]=useState({loading:false,resumo:null,erro:''});
   // Confere a lista direto no Mercado Livre: todo anúncio ativo da conta tem que aparecer
@@ -2610,7 +2613,7 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
       const resumo=Object.values(porConta).sort((x,y)=>(y.erro?1:0)-(x.erro?1:0));
       setSync({loading:false,resumo,erro:'',hora,automatico,temFalha:resumo.some(r=>r.erro)});
     }catch(e){
-      setSync({loading:false,resumo:null,erro:'Não consegui conferir os anúncios no Mercado Livre: '+(e.message||'falha')});
+      setSync({loading:false,resumo:null,erro:'Não consegui atualizar os anúncios. Tente de novo.'});console.warn('Anúncios:',e);
     }
   }
   // Ao abrir a tela, e sempre que os dados recarregam do índice (ex.: depois de
@@ -2808,7 +2811,7 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
       {/* Resultado da sincronizacao */}
       {sync.loading&&!sync.resumo&&(
         <div style={{marginBottom:'var(--layout-grid-gap)'}}>
-          <Note tone="info" icon="refresh-cw">Conferindo os anúncios direto no Mercado Livre…</Note>
+          <Note tone="info" icon="refresh-cw">Atualizando anúncios…</Note>
         </div>
       )}
       {sync.erro&&(
@@ -2816,28 +2819,17 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
           <Note tone="danger" icon="alert-octagon">{sync.erro}</Note>
         </div>
       )}
-      {sync.resumo&&(
-        <div style={{marginBottom:'var(--layout-grid-gap)'}}>
-          <Note tone={sync.temFalha?'warning':'success'} icon={sync.temFalha?'alert-triangle':'check-circle-2'}>
-            {sync.hora&&<span>Lista conferida com o Mercado Livre às {sync.hora}{sync.loading?' (conferindo de novo…)':''} — </span>}
-            {sync.resumo.map((r,i)=>(
-              <span key={i}>
-                {i>0&&' · '}
-                <strong>{r.conta}</strong>{r.erro
-                  ? <span style={{color:'var(--status-danger-fg)'}}>: não consegui ler no Mercado Livre ({r.erro}){r.copia?` — mostrando a última lista guardada (${r.total})`:''}. Se continuar, reconecte a conta em Contas.</span>
-                  : r.desligada&&!r.total
-                  ? ': conta desligada em Contas (não conferida)'
-                  : `: ${r.total} anúncios (${r.ativos} ativos, ${r.pausados} pausados)${r.semCusto>0?` — ${r.semCusto} sem custo`:''}`}
-              </span>
-            ))}
-          </Note>
-        </div>
-      )}
+      {sync.resumo&&(()=>{const f=sync.resumo.filter(r=>r.erro);
+        return <div style={{marginBottom:'var(--layout-grid-gap)'}} title={f.map(r=>`${r.conta}: ${r.erro}`).join('\n')||undefined}>
+          {f.length
+            ? <Note tone="warning" icon="alert-triangle">Não consegui atualizar {f.map(r=>r.conta).join(', ')}.{' '}
+                <button type="button" onClick={()=>sincronizar(false)} disabled={sync.loading} style={{background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700,padding:0}}>{sync.loading?'Tentando…':'Tentar de novo'}</button></Note>
+            : <Note tone="success" icon="check-circle-2">Anúncios atualizados{sync.hora?` às ${sync.hora}`:''}.</Note>}
+        </div>;})()}
       {foraLista.length>0&&(
         <div style={{marginBottom:'var(--layout-grid-gap)'}}>
           <Note tone="warning" icon="package-search">
-            <strong>{foraLista.length} {foraLista.length===1?'produto vendido não veio':'produtos vendidos não vieram'} na lista de anúncios do Mercado Livre.</strong>{' '}
-            {foraLista.length===1?'Ele aparece no topo da tabela, marcado':'Eles aparecem no topo da tabela, marcados'} com "fora da lista de anúncios". Dá para cadastrar o custo aqui mesmo e salvar normalmente.
+            {foraLista.length===1?'1 produto vendido não está':`${foraLista.length} produtos vendidos não estão`} na lista de anúncios (no topo da tabela).
           </Note>
         </div>
       )}
@@ -7897,7 +7889,7 @@ function ViewAoVivo({contasAtivas,mentorado,uid}){
       ids.current={dia:diaRef.current,contas:contasKey,set:new Set(lista.map(p=>p.id))};
       aprenderFotos(r);
       setDados({...r,hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})});setErr('');
-    }catch(e){if(meu===req.current)setErr(e?.message||'falha');}
+    }catch(e){if(meu===req.current){console.warn('Carregar:',e);setErr(msgCurta(e));}}
     finally{
       if(meu===req.current)setLoading(false);
       carregando.current=false;
@@ -8143,23 +8135,23 @@ function ViewReclamacoes({mentorado}){
   };
   const sincronizar=async()=>{
     if(rodando.current)return;rodando.current=true;
-    setSync({rodando:true,msg:'Buscando as reclamações no Mercado Livre…'});
+    setSync({rodando:true,msg:'Buscando as reclamações…'});
     try{
       let r=null,voltas=0;
       for(;voltas<25;voltas++){
         r=await callLongo('mlReclamacoesSincronizar',{comoUid},295);
-        if(r?.emAndamento){setSync({rodando:true,msg:'Já tem uma busca rodando, aguardando ela terminar…'});await new Promise(ok=>setTimeout(ok,6000));continue;}
+        if(r?.emAndamento){setSync({rodando:true,msg:'Buscando as reclamações…'});await new Promise(ok=>setTimeout(ok,6000));continue;}
         const at=(r?.resumo||[]).reduce((a,x)=>a+(x.atualizadas||0),0);
         if(r?.terminou)break;
-        setSync({rodando:true,msg:`Buscando as reclamações no Mercado Livre… (${at} lidas nesta etapa, continua)`});
+        setSync({rodando:true,msg:'Buscando as reclamações…'});
         await carregar();
       }
       const erros=(r?.resumo||[]).filter(x=>x.erro);
       await carregar();
-      setSync({rodando:false,erro:erros.length>0,msg:erros.length?`Atualizado, mas ${erros.map(x=>`${x.conta}: ${x.erro}`).join(' · ')}`:'Reclamações atualizadas com o Mercado Livre.'});
+      if(erros.length)console.warn('Reclamações:',erros);setSync({rodando:false,erro:erros.length>0,msg:erros.length?`Não consegui atualizar ${erros.map(x=>x.conta).join(', ')}.`:'Reclamações atualizadas.'});
     }catch(e){
       const naoTem=/not-found|not_found|unimplemented/i.test(String(e?.code||e?.message||''));
-      setSync({rodando:false,erro:true,msg:naoTem?'A busca de reclamações entra depois do deploy das funções.':'Não consegui buscar agora: '+(e?.message||'erro')});
+      setSync({rodando:false,erro:true,msg:naoTem?'A busca de reclamações entra depois do deploy das funções.':'Não consegui buscar agora. Tente de novo.'});
     }finally{rodando.current=false;}
   };
   useEffect(()=>{(async()=>{const r=await carregar();
@@ -8398,7 +8390,7 @@ function AppLogado({user,erroConexao}){
       salvarCache(chave,{r,hora});
       if(!mentorado&&r.contas?.length){try{localStorage.setItem('mlContasAtivas',JSON.stringify(r.contas.filter(c=>c.ativa).map(c=>c.id)));}catch{}}
       if(contasAtivas.length===0&&r.contas?.length){pularCarga.current=true;setContasAtivas(r.contas.filter(c=>c.ativa).map(c=>c.id));}
-    }catch(e){if(currentRequest===requestId.current)setErr('Erro ao carregar: '+e.message);}
+    }catch(e){if(currentRequest===requestId.current){console.warn('Carregar:',e);setErr(msgCurta(e));}}
     finally{if(currentRequest===requestId.current)setLoading(false);}
   }
   // Anuncios conferidos direto no Mercado Livre (ignora a copia guardada, que
@@ -8420,7 +8412,7 @@ function AppLogado({user,erroConexao}){
     reconfRodando.current=true;
     const faixa=faixaPeriodo();
     const from=op.from||faixa.from,to=op.to||faixa.to,contasSo=op.contas||null;
-    setReconf({rodando:true,msg:op.motivo||'Conferindo com o Mercado Livre…'});
+    setReconf({rodando:true,msg:'Conferindo com o Mercado Livre…'});
     try{
       let offsets={},r=null,atual=0;
       for(let volta=0;volta<30;volta++){
@@ -8428,17 +8420,15 @@ function AppLogado({user,erroConexao}){
         offsets=r.offsets||{};
         atual+=(r.contas||[]).reduce((a,c)=>a+(c.atualizados||0),0);
         if(r.terminou||(r.contas||[]).every(c=>c.terminou||c.erro))break;
-        setReconf({rodando:true,msg:`Conferindo com o Mercado Livre… ${atual} venda${atual===1?'':'s'} corrigida${atual===1?'':'s'} até agora`});
       }
       const erros=(r?.contas||[]).filter(c=>c.erro);
       await carregar(true);
-      setReconf({rodando:false,msg:erros.length
-        ?`Conferido, mas ${erros.map(c=>c.conta).join(', ')} deu erro no ML (${erros[0].erro}). Tente de novo em alguns minutos.`
-        :atual?`Pronto: ${atual} venda${atual===1?'':'s'} corrigida${atual===1?'':'s'} (faltando ou com cancelamento novo). Os números já estão atualizados.`
-        :'Pronto: tudo batia com o Mercado Livre.',erro:erros.length>0});
+      if(erros.length)console.warn('Reconferir:',erros);
+      setReconf({rodando:false,msg:erros.length?`Não consegui conferir ${erros.map(c=>c.conta).join(', ')}. Tente de novo em alguns minutos.`:'Pronto, tudo certo.',erro:erros.length>0});
+      if(!erros.length)setTimeout(()=>setReconf(v=>v&&!v.rodando&&!v.erro?null:v),5000);
     }catch(e){
       const naoTem=/not-found|not_found|unimplemented/i.test(String(e?.code||e?.message||''));
-      setReconf({rodando:false,erro:true,msg:naoTem?'Essa conferência entra depois do deploy das funções.':'Não consegui conferir agora: '+(e?.message||'erro')});
+      console.warn('Reconferir:',e);setReconf({rodando:false,erro:true,msg:naoTem?'Essa conferência entra depois do deploy das funções.':'Não consegui conferir agora. Tente de novo.'});
     }finally{reconfRodando.current=false;}
   }
   // Toda consulta de período fechado vem conferida com o ML (quantidade de vendas e de canceladas
@@ -8459,7 +8449,7 @@ function AppLogado({user,erroConexao}){
     confTentada.current.add(chave);
     const txt=c.contas.filter(x=>x.ok===false).map(x=>{const f=x.ml-x.indice,k=x.mlCanc-x.indiceCanc;
       return `${x.conta}: ${f>0?`faltavam ${f} venda${f>1?'s':''}`:f<0?`${-f} a mais`:''}${f&&k?', ':''}${k?`${Math.abs(k)} cancelamento${Math.abs(k)>1?'s':''} novo${Math.abs(k)>1?'s':''}`:''}`;}).join(' · ');
-    reconferirComML({from:c.de,to:c.ate,contas:c.divergentes,motivo:`Conferi com o Mercado Livre e não bateu (${txt}). Corrigindo agora…`});
+    reconferirComML({from:c.de,to:c.ate,contas:c.divergentes,motivo:txt});
   },[dados?.conferencia,loading]);
   // Sincroniza os anúncios de TODAS as contas ligadas com o ML (uma conta por vez, no servidor,
   // com novas tentativas) e depois lê a lista atualizada com os números do período da tela.
@@ -8568,22 +8558,11 @@ function AppLogado({user,erroConexao}){
           maxWidth:'var(--layout-max-content)',width:'100%',minWidth:0,animation:'rise var(--duration-slow) var(--ease-out)'}}>
           {view!=='aovivo'&&view!=='reclamacoes'&&<div className="workspace-status" role="status" aria-live="polite">
             <span className={loading?'spin':undefined}><Icon name={loading?'loader-circle':err?'circle-alert':'circle-check'} size={14} color={err?'var(--status-danger-fg)':'var(--text-accent)'}/></span>
-            <span>{loading?(dados?._doCache&&dados._chave===chaveDados()?<>Mostrando os números de <time>{dados._doCache}</time> · atualizando…</>:'Atualizando dados…'):err?'Atualização não concluída':dados?.hora?<>Dados recebidos às <time>{dados.hora}</time></>:'Aguardando dados'}</span>
-            {dados?.origem&&!loading&&(
-              <span onClick={()=>dados.tempos&&window.alert('Tempo de cada etapa:\n'+Object.entries(dados.tempos).map(([k,v])=>`${k}: ${(v/1000).toFixed(1)}s`).join('\n'))} title={dados.tempos
-                ? Object.entries(dados.tempos).map(([k,v])=>`${k}: ${(v/1000).toFixed(1)}s`).join('  ·  ')
-                : undefined}
-                style={{display:'inline-flex',alignItems:'center',gap:4,cursor:dados.tempos?'help':'default',
-                color:dados.origem==='indice'?'var(--status-success-fg)':'var(--text-subtle)'}}>
-                <Icon name={dados.origem==='indice'?'zap':'cloud-download'} size={11}/>
-                {dados.origem==='indice'?'do índice':dados.origem==='misto'?`índice + ao vivo (${(dados.contasAoVivo||[]).join(', ')})`:'do Mercado Livre'}
-                {dados.tempos?.total!=null&&` · ${(dados.tempos.total/1000).toFixed(1)}s`}
-              </span>
-            )}
+            <span title={dados?.tempos?Object.entries(dados.tempos).map(([k,v])=>`${k}: ${(v/1000).toFixed(1)}s`).join('  ·  '):undefined}>{loading?(dados?._doCache&&dados._chave===chaveDados()?<>Mostrando os números de <time>{dados._doCache}</time> · atualizando…</>:'Atualizando dados…'):err?'Atualização não concluída':dados?.hora?<>Dados recebidos às <time>{dados.hora}</time></>:'Aguardando dados'}</span>
             {!loading&&dados?.conferencia&&(()=>{const c=dados.conferencia;const ok=c.ok;const err=c.contas?.some(x=>x.ok===null);
               return <span title={(c.contas||[]).map(x=>`${x.conta}: ML ${x.ml??'?'} vendas (${x.mlCanc??'?'} canceladas) · sistema ${x.indice} (${x.indiceCanc} canceladas)${x.erro?' · '+x.erro:''}`).join('\n')}
                 style={{display:'inline-flex',alignItems:'center',gap:4,color:ok?'var(--status-success-fg)':err?'var(--text-subtle)':'var(--status-warning-fg)',fontWeight:'var(--weight-semibold)'}}>
-                <Icon name={ok?'shield-check':err?'shield-question':'shield-alert'} size={12}/>{ok?'conferido com o ML':err?'conferência indisponível agora':'não bateu com o ML'}</span>;})()}
+                <Icon name={ok?'shield-check':err?'shield-question':'shield-alert'} size={12}/>{ok?'conferido':err?'sem conferência agora':'não bateu, corrigindo'}</span>;})()}
             {!loading&&dados&&<button type="button" onClick={()=>reconferirComML()} disabled={reconf?.rodando}
               title="Confere este período com o Mercado Livre: puxa venda que faltou e atualiza cancelamento que chegou depois"
               style={{display:'inline-flex',alignItems:'center',gap:4,background:'none',border:'none',padding:0,cursor:reconf?.rodando?'wait':'pointer',
@@ -8592,12 +8571,10 @@ function AppLogado({user,erroConexao}){
             <span style={{marginLeft:'auto'}}>{rotuloPeriodo}</span>
           </div>}
           {view!=='aovivo'&&!reconf?.rodando&&dados?.auditoria?.pendentes?.length>0&&(()=>{const p=dados.auditoria.pendentes;
-            const dm=d=>d.slice(8,10)+'/'+d.slice(5,7);
             const dias=[...new Set(p.map(x=>x.dia))].sort();
             return <Note tone="warning" icon="shield-alert">
-              <b>Conferência automática:</b> {p.length} dia{p.length>1?'s':''} não {p.length>1?'bateram':'bateu'} com o Mercado Livre e não deu para corrigir sozinho
-              ({p.slice(0,4).map(x=>`${x.conta} ${dm(x.dia)}: ML ${x.ml}, sistema ${x.indiceDepois??x.indice}`).join(' · ')}{p.length>4?' …':''}).
-              <button type="button" onClick={()=>reconferirComML({from:dias[0],to:dias[dias.length-1],contas:[...new Set(p.map(x=>x.contaId))],motivo:'Corrigindo os dias que não bateram…'})}
+              {p.length} dia{p.length>1?'s':''} não {p.length>1?'bateram':'bateu'} com o Mercado Livre.
+              <button type="button" onClick={()=>reconferirComML({from:dias[0],to:dias[dias.length-1],contas:[...new Set(p.map(x=>x.contaId))],motivo:''})}
                 style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700}}>Corrigir agora</button>
             </Note>;})()}
           {['dashboard','pedidos','skus'].includes(view)&&!loading&&(()=>{
@@ -8606,11 +8583,10 @@ function AppLogado({user,erroConexao}){
             const sem=(dados?.pedidos||[]).filter(p=>p.status!=='cancelled'&&Number(p.valor)>0&&!p.tarifaConferida
               &&((p.incompleto||[]).length>0||!(Number(p.tarifa)>0)));
             const cs=dados?.consertos;
-            if(!sem.length)return cs?.consertadas>0?<Note tone="success" icon="check-circle-2">{NUM(cs.consertadas)} venda{cs.consertadas>1?'s':''} com tarifa ou frete faltando {cs.consertadas>1?'foram buscadas':'foi buscada'} de novo no Mercado Livre. Lucro e margem já recalculados.</Note>:null;
-            const v=sem.reduce((a,p)=>a+Number(p.valor||0),0);
-            return <Note tone="warning" icon="alert-triangle">
-              <b>{NUM(sem.length)} venda{sem.length>1?'s':''} ainda sem tarifa ou frete do Mercado Livre</b> ({BRL(v)} em vendas). O lucro e a margem dessas vendas ainda não são confiáveis.
-              {autoConserto.current<4?' Buscando de novo sozinho…':''}
+            if(!sem.length)return null;
+            const buscando=autoConserto.current<4;
+            return <Note tone="warning" icon={buscando?'loader-circle':'alert-triangle'}>
+              {buscando?`Completando ${NUM(sem.length)} venda${sem.length>1?'s':''} com o Mercado Livre…`:`Não consegui completar ${NUM(sem.length)} venda${sem.length>1?'s':''}.`}
               <button type="button" onClick={()=>{autoConserto.current=0;carregar(true);}} disabled={loading}
                 style={{marginLeft:8,background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700}}>Tentar agora</button>
             </Note>;})()}
@@ -8620,7 +8596,7 @@ function AppLogado({user,erroConexao}){
           {view==='aovivo'&&<ViewAoVivo contasAtivas={contasAtivas} mentorado={mentorado} uid={user.uid}/>}
           {view==='reclamacoes'&&<ViewReclamacoes mentorado={mentorado}/>}
           {view!=='aovivo'&&(err||erroConexao)&&<div role="alert" style={{marginBottom:'var(--layout-grid-gap)'}}>
-            <Note tone="danger" icon="alert-octagon">{err||erroConexao}{dados&&<span> Os dados exibidos são da última atualização concluída.</span>}</Note>
+            <Note tone="danger" icon="alert-octagon">{err||erroConexao}</Note>
             {err&&<div style={{marginTop:8}}><Btn variant="neutral" icon="refresh-cw" disabled={loading} onClick={carregar}>Tentar novamente</Btn></div>}
           </div>}
           {!dados&&!loading&&err?null:<>
