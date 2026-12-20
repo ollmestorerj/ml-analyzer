@@ -204,6 +204,13 @@ details.mais>div button:hover{background:var(--sunken)}
 .secao .cont{font-size:16px;font-weight:800;color:var(--ink);white-space:nowrap}
 .secao .seta{font-size:18px;color:var(--muted);width:18px;text-align:center}
 .secao .corpo-sec{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.sub-mod{display:flex;flex-direction:column;gap:8px}
+.sub-mod+.sub-mod{margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}
+.sub-mod-h{display:flex;align-items:center;gap:10px;padding:2px 2px 0}
+.sub-mod-h .barra-cor{width:8px;height:22px;border-radius:3px;flex:none}
+.sub-mod-h b{font-size:15px;font-weight:800;color:var(--ink);letter-spacing:.02em}
+.sub-mod-h .dica{font-size:12px;color:var(--muted);flex:1 1 auto;min-width:0}
+.sub-mod-h .cont{font-size:15px;font-weight:800;color:var(--ink);white-space:nowrap}
 .lote{border-radius:10px;background:var(--sunken);overflow:hidden}
 .lote.atr{box-shadow:inset 0 0 0 2px var(--bad);background:#FFF7F8}
 .lote.grupo{background:#FFF4C7}
@@ -614,32 +621,51 @@ function desenhar(){
   $('alertas').innerHTML=al.join('');
   if($('ir-pend'))$('ir-pend').onclick=()=>trocarVista('pend');
 
-  const mods=MODS.slice();
-  if(base.some(p=>!MODS.some(m=>m.id===p.modalidade)))mods.push(modDe('verificar'));
-  const secoes=mods.map(m=>{
-    const ps=base.filter(p=>m.id==='verificar'?!MODS.some(x=>x.id===p.modalidade):p.modalidade===m.id);
-    const feitosSec=despHoje.filter(p=>m.id==='verificar'?!MODS.some(x=>x.id===p.modalidade):p.modalidade===m.id);
-    const desp=feitosSec.length;
-    if(!ps.length&&!desp)return '';
-    const prontos=ps.filter(p=>p.momento==='pronto').length+desp, total=ps.length+desp;
-    const semComp=m.id==='correios'?feitosSec.filter(p=>!p.comprovante):[];
-    const pendente=ps.some(p=>p.momento!=='pronto')||semComp.length>0;
-    const aberta=abertas[m.id]??pendente;
-    const dica={flex:'Sai no dia',coleta:'Passa entre 13h e 14h',agencia:'Horário de cada conta',correios:'Horário de cada conta'}[m.id]||'Envio fora do padrão';
-    const atr=ps.filter(p=>p.atrasado).length;
-    return `<section class="secao">
-      <button type="button" data-sec="${m.id}" aria-expanded="${aberta}">
-        <span class="barra-cor" style="background:${m.cor}"></span>
-        <span class="nome"><b>${m.nome}</b><span>${dica}${atr?` · <span style="color:var(--bad-fg)">${atr} atrasado(s)</span>`:''}${!pendente&&ps.length?' · tudo pronto':''}</span></span>
-        <span class="cont tab" style="${prontos===total&&!semComp.length?'color:var(--ok-fg)':''}">${prontos}/${total}${prontos===total&&!semComp.length?' ✓':''}</span>
-        <span class="seta" aria-hidden="true">${aberta?'▾':'▸'}</span>
-      </button>
-      ${aberta?`<div class="corpo-sec">${lotesDe(ps).map(loteHtml).join('')||(semComp.length?'':'<div class="vazio">Tudo finalizado</div>')}
+  // Organização: primeiro a LOJA, dentro dela cada LOGÍSTICA (Flex, Coleta, Agência, Correios)
+  const modId=p=>MODS.some(x=>x.id===p.modalidade)?p.modalidade:'verificar';
+  const lojaDe=p=>String(p.contaId||p.clienteNome||'?');
+  const lojas={};
+  [...base,...despHoje].forEach(p=>{const k=lojaDe(p);(lojas[k]=lojas[k]||{k,nome:p.clienteNome||p.contaId||'Loja',ps:[],feitos:[]});});
+  base.forEach(p=>lojas[lojaDe(p)].ps.push(p));
+  despHoje.forEach(p=>lojas[lojaDe(p)].feitos.push(p));
+  const ordemLojas=Object.values(lojas).sort((a,b)=>
+    (b.ps.some(p=>p.atrasado)-a.ps.some(p=>p.atrasado))
+    || (b.ps.some(p=>p.momento!=='pronto')-a.ps.some(p=>p.momento!=='pronto'))
+    || String(a.nome).localeCompare(String(b.nome)));
+  const DICA={flex:'Sai no dia',coleta:'Passa entre 13h e 14h',agencia:'Horário de cada conta',correios:'Horário de cada conta'};
+  const secoes=ordemLojas.map(L=>{
+    const prontosL=L.ps.filter(p=>p.momento==='pronto').length+L.feitos.length, totalL=L.ps.length+L.feitos.length;
+    const semCompL=L.feitos.filter(p=>p.modalidade==='correios'&&!p.comprovante);
+    const pendenteL=L.ps.some(p=>p.momento!=='pronto')||semCompL.length>0;
+    const aberta=abertas[L.k]??pendenteL;
+    const atrL=L.ps.filter(p=>p.atrasado).length;
+    const mods=MODS.slice(); if([...L.ps,...L.feitos].some(p=>modId(p)==='verificar'))mods.push(modDe('verificar'));
+    const resumo=mods.map(m=>{const n=[...L.ps,...L.feitos].filter(p=>modId(p)===m.id).length;return n?`${m.nome} ${n}`:'';}).filter(Boolean).join(' · ');
+    const blocos=!aberta?'':mods.map(m=>{
+      const ps=L.ps.filter(p=>modId(p)===m.id), feitosSec=L.feitos.filter(p=>modId(p)===m.id);
+      if(!ps.length&&!feitosSec.length)return '';
+      const desp=feitosSec.length, prontos=ps.filter(p=>p.momento==='pronto').length+desp, total=ps.length+desp;
+      const semComp=m.id==='correios'?feitosSec.filter(p=>!p.comprovante):[];
+      const ok=prontos===total&&!semComp.length;
+      const atr=ps.filter(p=>p.atrasado).length;
+      return `<div class="sub-mod">
+        <div class="sub-mod-h"><span class="barra-cor" style="background:${m.cor}"></span><b>${m.nome}</b><span class="dica">${DICA[m.id]||'Envio fora do padrão'}${atr?` · <span style="color:var(--bad-fg)">${atr} atrasado(s)</span>`:''}</span><span class="cont tab" style="${ok?'color:var(--ok-fg)':''}">${prontos}/${total}${ok?' ✓':''}</span></div>
+        ${lotesDe(ps).map(loteHtml).join('')||(semComp.length||feitosSec.length?'':'<div class="vazio">Tudo finalizado</div>')}
         ${semComp.length?`<div class="lote" style="background:var(--warn-bg)"><div class="lote-l">
           <span class="qtd tab" style="text-align:center">${semComp.length}<small style="display:block;font-size:10px;font-weight:700;color:var(--muted);margin-top:2px">${semComp.length>1?'pacotes':'pacote'}</small></span>
           <span class="info"><b>Sem comprovante de postagem</b><span style="color:var(--warn-fg)">Já finalizados · depois de postar, tire a foto do comprovante</span></span>
           <button class="acao" type="button" data-acao="comprovante" data-id="${semComp.map(p=>esc(p.shipmentId)).join(',')}">Foto do comprovante</button></div></div>`:''}
-        ${feitosSec.length?feitosHtml(m.id,feitosSec):''}</div>`:''}
+        ${feitosSec.length?feitosHtml(L.k+'|'+m.id,feitosSec):''}
+      </div>`;
+    }).join('');
+    return `<section class="secao">
+      <button type="button" data-sec="${esc(L.k)}" aria-expanded="${aberta}">
+        <span class="barra-cor" style="background:var(--ink)"></span>
+        <span class="nome"><b>${esc(L.nome)}</b><span>${resumo}${atrL?` · <span style="color:var(--bad-fg)">${atrL} atrasado(s)</span>`:''}${!pendenteL&&L.ps.length?' · tudo pronto':''}</span></span>
+        <span class="cont tab" style="${prontosL===totalL&&!semCompL.length?'color:var(--ok-fg)':''}">${prontosL}/${totalL}${prontosL===totalL&&!semCompL.length?' ✓':''}</span>
+        <span class="seta" aria-hidden="true">${aberta?'▾':'▸'}</span>
+      </button>
+      ${aberta?`<div class="corpo-sec">${blocos}</div>`:''}
     </section>`;
   }).join('');
   $('secoes').innerHTML=secoes||`<div class="vazio"><b>${dia==='hoje'?'Nada para sair hoje':'Nada para amanhã ainda'}</b>${dia==='hoje'?'Quando entrar venda de um cliente do prep, ela aparece aqui sozinha.':'As vendas de amanhã aparecem aqui a partir das 15h.'}</div>`;
@@ -697,7 +723,7 @@ function loteHtml(L){
     <div class="lote-l">
       <span class="qtd tab" style="text-align:center">${n}<small style="display:block;font-size:10px;font-weight:700;color:var(--muted);margin-top:2px">${n>1?'pacotes':'pacote'}</small></span>
       <button class="info" type="button" data-det="${esc(L.k)}" aria-expanded="${!!aberto}">
-        <b>${esc(p.clienteNome||p.contaId)} · ${titulo}</b>
+        <b>${titulo}</b>
         <span>${sub.join(' · ')}${L.atr?' · <span style="color:var(--bad-fg)">ATRASADO</span>':pr?` · até ${hora(pr)}`:''} ${aberto?'▴':'▾'}</span>
       </button>
       ${bt}
