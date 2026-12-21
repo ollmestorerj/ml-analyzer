@@ -900,9 +900,9 @@ function TelaConectar({user,onOk,erro}){
   );
 }
 /* ══ EXIBIÇÃO DE CUSTO (somente leitura) ════════════════════ */
-function CustoDisplay({valor,onIrParaAnuncios}){
+function CustoDisplay({valor,onIrParaAnuncios,pedido}){
   if(!valor) return (
-    <button onClick={onIrParaAnuncios} title="Cadastrar custo em Anúncios"
+    <button onClick={()=>onIrParaAnuncios?.(pedido?{sku:pedido.sku&&pedido.sku!=='—'?String(pedido.sku):null,itemId:pedido.itemId||null}:undefined)} title="Cadastrar o custo deste produto"
       style={{display:'inline-flex',alignItems:'center',gap:4,background:'transparent',border:'none',cursor:'pointer',padding:0}}>
       <span style={{fontSize:'var(--text-xs)',color:'var(--status-warning-fg)',fontWeight:'var(--weight-bold)'}}>definir</span>
       <Icon name="pencil" size={11} color="var(--status-warning-fg)"/>
@@ -1020,7 +1020,7 @@ function TabelaPedidos({pedidos,loading,multiConta,onRefresh,onIrParaAnuncios,pa
               <span>{BRL(p.imposto)}</span>
               {p.valor>0&&p.imposto>0&&<span style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)'}}>{PCT(p.imposto/p.valor*100)}</span>}
             </div>
-            <div data-label="Custo" className="so-desktop" style={{textAlign:'right'}}><CustoDisplay valor={p.custo} onIrParaAnuncios={onIrParaAnuncios}/></div>
+            <div data-label="Custo" className="so-desktop" style={{textAlign:'right'}}><CustoDisplay valor={p.custo} pedido={p} onIrParaAnuncios={onIrParaAnuncios}/></div>
             <div data-label="Lucro / margem" className="profit-cell" style={{display:'flex',flexDirection:'column',gap:2,alignItems:'flex-end'}}>
               {p.temCusto?(
                 <>
@@ -1537,7 +1537,7 @@ function ViewDashboardNovo({dados,loading,periodo,setPeriodo,intervalo,onInterva
         </div>
       )}
       {!loading&&(m.semCusto>0||negativos>0)&&<section aria-label="Pontos de atenção">
-        {m.semCusto>0&&<div className="attention"><div className="attention-copy"><Icon name="triangle-alert" color="var(--status-warning-fg)"/><span><strong>{NUM(m.semCusto)} vendas sem custo</strong><br/>O resultado está incompleto.</span></div><Btn variant="neutral" size="sm" icon="pencil" onClick={onIrParaAnuncios}>Revisar custos</Btn></div>}
+        {m.semCusto>0&&<div className="attention"><div className="attention-copy"><Icon name="triangle-alert" color="var(--status-warning-fg)"/><span><strong>{NUM(m.semCusto)} vendas sem custo</strong><br/>O resultado está incompleto.</span></div><Btn variant="neutral" size="sm" icon="pencil" onClick={()=>onIrParaAnuncios()}>Revisar custos</Btn></div>}
         {negativos>0&&<div className="attention"><div className="attention-copy"><Icon name="trending-down" color="var(--status-danger-fg)"/><span><strong>{NUM(negativos)} pedidos com prejuízo</strong><br/>Confira os custos e as tarifas dessas vendas.</span></div><Btn variant="neutral" size="sm" icon="arrow-right" onClick={onIrParaPrejuizos}>Ver pedidos</Btn></div>}
       </section>}
       {/* Diagnóstico — aparece quando nao veio pedido ou alguma conta falhou */}
@@ -1945,7 +1945,7 @@ function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,r
         </div>
       )}
       {!loading&&(m.semCusto>0||negativos>0)&&<section aria-label="Pontos de atenção">
-        {m.semCusto>0&&<div className="attention"><div className="attention-copy"><Icon name="triangle-alert" color="var(--status-warning-fg)"/><span><strong>{NUM(m.semCusto)} vendas sem custo</strong><br/>O resultado está incompleto.</span></div><Btn variant="neutral" size="sm" icon="pencil" onClick={onIrParaAnuncios}>Revisar custos</Btn></div>}
+        {m.semCusto>0&&<div className="attention"><div className="attention-copy"><Icon name="triangle-alert" color="var(--status-warning-fg)"/><span><strong>{NUM(m.semCusto)} vendas sem custo</strong><br/>O resultado está incompleto.</span></div><Btn variant="neutral" size="sm" icon="pencil" onClick={()=>onIrParaAnuncios()}>Revisar custos</Btn></div>}
         {negativos>0&&<div className="attention"><div className="attention-copy"><Icon name="trending-down" color="var(--status-danger-fg)"/><span><strong>{NUM(negativos)} pedidos com prejuízo</strong><br/>Confira os custos e as tarifas dessas vendas.</span></div><Btn variant="neutral" size="sm" icon="arrow-right" onClick={onIrParaPrejuizos}>Ver pedidos</Btn></div>}
       </section>}
       {/* Diagnóstico — aparece quando nao veio pedido ou alguma conta falhou */}
@@ -2595,7 +2595,7 @@ function PainelHistoricoCusto({sku,itemId,titulo,custoAtual,impostoAtual,novoCus
 function msgCurta(e){const m=String(e?.message||e||'');
   if(!m||/[{}]|ML \d{3}|internal|deadline|timeout|fetch|network|\bat\b .*\(/i.test(m)||m.length>140)return 'Não consegui atualizar agora. Tente de novo.';
   return m;}
-function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,somenteLeitura=false,onAtualizarAnuncios}){
+function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,somenteLeitura=false,onAtualizarAnuncios,foco=null,onSairFoco}){
   const [sync,setSync]=useState({loading:false,resumo:null,erro:''});
   // Confere a lista direto no Mercado Livre: todo anúncio ativo da conta tem que aparecer
   async function sincronizar(automatico=false){
@@ -2652,13 +2652,32 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
       estoque:null,visitas:null,vendas:p.qtde||1,preco:(p.qtde||1)>0?(p.valor||0)/(p.qtde||1):(p.valor||0),custo:0,imposto:0,foraDoCatalogo:true};
     porChave[k]=novo;foraLista.push(novo);
   });
-  const todos=[...foraLista,...catalogo];
+  // Produtos que VENDERAM sem custo neste período, montados a partir da própria venda:
+  // o custo é gravado no SKU e no MLB da venda, que é exatamente o que a venda procura
+  // (assim não tem erro de SKU de variação diferente do anúncio).
+  const vendidosSemCusto=(()=>{const g={};
+    const porItem={},porSku={};catalogo.forEach(a=>{if(a.itemId||a.id)porItem[String(a.itemId||a.id)]=a;if(a.sku)porSku[String(a.sku)]=a;});
+    (dados?.pedidos||[]).forEach(p=>{
+      if(p.temCusto!==false||p.status==='cancelled'||!(p.valor>0))return;
+      const sku=p.sku&&p.sku!=='—'?String(p.sku):null, item=p.itemId?String(p.itemId):null;
+      const k=sku||item; if(!k)return;
+      if(g[k]){g[k].vendas+=p.qtde||1;return;}
+      const cat=(item&&porItem[item])||(sku&&porSku[sku])||null;
+      g[k]={...(cat||{}),id:'venda-'+k,sku:k,itemId:item||cat?.itemId||null,titulo:p.titulo||cat?.titulo,foto:cat?.foto||p.foto,conta:p.conta||cat?.conta,
+        status:cat?cat.status:'fora',foraDoCatalogo:!cat,estoque:cat?cat.estoque:null,visitas:cat?cat.visitas:null,
+        preco:cat?.preco??((p.qtde||1)>0?(p.valor||0)/(p.qtde||1):(p.valor||0)),vendas:p.qtde||1,custo:0,imposto:cat?.imposto||0,vendeuSemCusto:true};
+    });
+    return Object.values(g).sort((a,b)=>b.vendas-a.vendas);})();
+  const focoUnico=foco&&!foco.todos?vendidosSemCusto.filter(a=>(foco.sku&&a.sku===foco.sku)||(foco.itemId&&a.itemId===String(foco.itemId))):null;
+  const modoFoco=Boolean(foco);
+  const todos=modoFoco?(focoUnico&&focoUnico.length?focoUnico:vendidosSemCusto):[...foraLista,...catalogo];
   const multiConta=(dados?.contasUsadas?.length||0)>1;
   // Valores ja salvos: valem na tela ate os dados novos chegarem do servidor
   const [salvos,setSalvos]=useState({});
   // Reseta rascunho quando os dados recarregam
   useEffect(()=>{setRascunho({});setSalvos({});},[dados]);
   const anuncios=todos.filter(a=>{
+    if(modoFoco)return true;
     if(soSemCusto){
       if(a.custo>0)return false;
     }
@@ -2739,6 +2758,8 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
     finally{setSalvando(false);}
   }
   const [histAberto,setHistAberto]=useState(null);
+  // No "revisar custo", já deixa o cursor no custo do primeiro produto
+  useEffect(()=>{if(!modoFoco||!todos.length)return;const t=setTimeout(()=>{const el=document.querySelector('[data-custo-campo]');if(el){el.scrollIntoView({block:'center'});el.focus();}},150);return()=>clearTimeout(t);},[modoFoco,todos.length>0]);
   const GRID=somenteLeitura
     ? (multiConta
         ? '56px minmax(0,1fr) 84px 96px 88px 60px 84px'
@@ -2808,6 +2829,15 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
         {status!=='todos'&&<button className="filter-chip" onClick={()=>setStatus('todos')}>{{active:'Ativos',inactive:'Pausados e encerrados',semestoque:'Sem estoque'}[status]}<Icon name="x" size={12}/></button>}
         {(busca||soSemCusto||status!=='todos')&&<Btn variant="ghost" size="sm" onClick={()=>{setBusca('');setSoSemCusto(false);setStatus('todos');}}>Limpar filtros</Btn>}
       </div>
+      {modoFoco&&(
+        <div style={{marginBottom:'var(--layout-grid-gap)'}}>
+          {todos.length
+            ? <Note tone="warning" icon="pencil">{todos.length===1?'Produto que vendeu sem custo':`${NUM(todos.length)} produtos venderam sem custo neste período`}. Preencha o custo e salve.{' '}
+                <button type="button" onClick={()=>onSairFoco?.()} style={{background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700,padding:0}}>Ver todos os anúncios</button></Note>
+            : <Note tone="success" icon="check-circle-2">Pronto, todas as vendas do período têm custo.{' '}
+                <button type="button" onClick={()=>onSairFoco?.()} style={{background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700,padding:0}}>Ver todos os anúncios</button></Note>}
+        </div>
+      )}
       {/* Resultado da sincronizacao */}
       {sync.loading&&!sync.resumo&&(
         <div style={{marginBottom:'var(--layout-grid-gap)'}}>
@@ -2826,7 +2856,7 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
                 <button type="button" onClick={()=>sincronizar(false)} disabled={sync.loading} style={{background:'none',border:'none',color:'inherit',textDecoration:'underline',cursor:'pointer',font:'inherit',fontWeight:700,padding:0}}>{sync.loading?'Tentando…':'Tentar de novo'}</button></Note>
             : <Note tone="success" icon="check-circle-2">Anúncios atualizados{sync.hora?` às ${sync.hora}`:''}.</Note>}
         </div>;})()}
-      {foraLista.length>0&&(
+      {!modoFoco&&foraLista.length>0&&(
         <div style={{marginBottom:'var(--layout-grid-gap)'}}>
           <Note tone="warning" icon="package-search">
             {foraLista.length===1?'1 produto vendido não está':`${foraLista.length} produtos vendidos não estão`} na lista de anúncios (no topo da tabela).
@@ -2856,6 +2886,7 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
                   <div className="ell" title={a.titulo} style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--text-strong)'}}>{a.titulo}</div>
                   <div style={{marginTop:5,display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
                     {editado&&<Badge tone="brand">Não salvo</Badge>}
+                    {a.vendeuSemCusto&&<Badge tone="warning">Vendeu sem custo</Badge>}
                     {a.foraDoCatalogo
                       ?<Badge tone="warning" dot>Vendido · fora da lista de anúncios</Badge>
                       :<Badge tone={a.status==='active'?'success':a.status==='paused'?'warning':'neutral'} dot>
@@ -2877,7 +2908,7 @@ function ViewAnuncios({dados,loading,onRefresh,onDirty,initialSemCusto=false,som
                 <div data-label="Custo unitário (R$)" className="cost-cell" style={{position:'relative'}}>
                   <span className="cost-prefix" style={{position:'absolute',left:9,top:'50%',transform:'translateY(-50%)',fontSize:'var(--text-2xs)',color:'var(--text-muted)',pointerEvents:'none'}}>R$</span>
                   <input disabled={salvando} className="fld mono" type="text" inputMode="decimal" value={custoV} placeholder="0,00"
-                    aria-label={`Custo unitário de ${a.titulo}`}
+                    aria-label={`Custo unitário de ${a.titulo}`} data-custo-campo="1"
                     onChange={e=>setCampo(a.sku,'custo',e.target.value)}
                     style={{height:'var(--control-h-sm)',padding:'0 8px 0 28px',fontSize:'var(--text-xs)',textAlign:'right'}}/>
                 </div>
@@ -8330,10 +8361,12 @@ function AppLogado({user,erroConexao}){
     if(externo){window.open(externo,'_blank');return;} // Prep Center abre em outra aba
     if(id===view)return;
     if(!descartarSeNecessario())return;
-    setDirty(false);setFiltroCustos(false);setFiltroPedidos('todos');setView(id);
+    setDirty(false);setFiltroCustos(false);setFocoCusto(null);setFiltroPedidos('todos');setView(id);
   }
   function sair(){if(descartarSeNecessario())auth.signOut();}
-  function revisarCustos(){setFiltroCustos(true);setView('anuncios');}
+  // Revisar custo: abre só os produtos que VENDERAM sem custo (ou o produto daquela venda)
+  const [focoCusto,setFocoCusto]=useState(null);
+  function revisarCustos(foco){if(view==='anuncios'&&!descartarSeNecessario())return;setFiltroCustos(false);setFocoCusto({...(foco&&foco.sku!==undefined?foco:{todos:true}),n:Date.now()});setView('anuncios');}
   function revisarPrejuizos(){setFiltroPedidos('prejuizo');setView('pedidos');}
   useEffect(()=>{
     const mq=window.matchMedia('(max-width: 1023px)');
@@ -8620,7 +8653,7 @@ function AppLogado({user,erroConexao}){
             </div>
           )}
           {view==='skus'&&<ViewSkus dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} onRefresh={carregar} somenteLeitura={Boolean(mentorado)}/>}
-          {view==='anuncios'&&<ViewAnuncios dados={dados} loading={telaCarregando} onRefresh={carregar} onDirty={setDirty} initialSemCusto={filtroCustos} somenteLeitura={Boolean(mentorado)} onAtualizarAnuncios={atualizarAnunciosAoVivo}/>}
+          {view==='anuncios'&&<ViewAnuncios key={focoCusto?.n||'anuncios'} dados={dados} loading={telaCarregando} onRefresh={carregar} onDirty={setDirty} initialSemCusto={filtroCustos} foco={focoCusto} onSairFoco={()=>setFocoCusto(null)} somenteLeitura={Boolean(mentorado)} onAtualizarAnuncios={atualizarAnunciosAoVivo}/>}
           {view==='curva'&&perfil?.admin&&<ViewCurvaABC dados={dados} loading={telaCarregando} periodo={periodo} setPeriodo={escolherPeriodo} intervalo={intervalo} onIntervalo={escolherIntervalo} rotuloPeriodo={rotuloPeriodo} contasAtivas={contasAtivas} toggleConta={toggleConta} admin={Boolean(perfil?.admin)&&!mentorado}/>}
           {view==='full'&&<ViewEstoqueFull admin={Boolean(perfil?.admin)&&!mentorado} rotuloPeriodo={rotuloPeriodo} dadosGerais={dados} comoUid={mentorado?.uid||null}/>}
           {view==='coletas'&&perfil?.admin&&<ViewColetas admin={Boolean(perfil?.admin)&&!mentorado} comoUid={mentorado?.uid||null} contasAtivas={contasAtivas}/>}
