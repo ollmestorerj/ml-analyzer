@@ -1458,6 +1458,40 @@ function desenharHistorico(){
   $('h-lista').querySelectorAll('[data-acao]').forEach(b=>b.onclick=()=>acao(b.dataset.acao,b.dataset.id,b));
 }
 
+/* ── Conferência do estoque: cada venda dos últimos 7 dias e se baixou ── */
+const DIAG_NOME={baixou:'baixaram',no_galpao:'aguardando no galpão',sem_vinculo:'sem vínculo',saiu_sem_galpao:'saíram sem passar pelo galpão',nao_baixou:'não baixaram',cancelado:'canceladas'};
+async function diagnosticoEstoque(contaId,vez,baixar){
+  const box=$('pr-diag'); if(!box)return;
+  if(!baixar)box.innerHTML='<span style="color:var(--muted)">Conferindo as vendas dos últimos 7 dias…</span>';
+  let r;
+  try{r=await chamar('prepEstoqueDiagnostico',{contaId,dias:7,baixar},120);}
+  catch(e){if(vez===prVez&&$('pr-diag'))$('pr-diag').innerHTML=/not.?found|internal/i.test(e.message||'')?'':`<span style="color:var(--muted)">Não consegui conferir as vendas agora.</span>`;return;}
+  if(vez!==prVez||!$('pr-diag'))return;
+  const c=r.conta||{}, prob=(r.vendas||[]).filter(v=>['sem_vinculo','saiu_sem_galpao','nao_baixou'].includes(v.motivo));
+  const resumo=['baixou','no_galpao','sem_vinculo','saiu_sem_galpao','nao_baixou','cancelado'].filter(k=>c[k]).map(k=>`${c[k]} ${DIAG_NOME[k]}`).join(' · ');
+  const podeBaixar=prob.filter(v=>v.motivo!=='sem_vinculo');
+  const linha=v=>`<div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid var(--line-soft);font-size:13px">
+      <span class="tab" style="color:var(--muted);flex:none">${diaMes(new Date(v.quando))}</span>
+      <span style="flex:1 1 auto;min-width:0">${v.itens.map(it=>`${it.qtd}× ${esc(it.titulo)}${it.vinculado?'':' <b style="color:var(--bad-fg)">(sem vínculo)</b>'}`).join('<br>')}</span>
+      <span style="flex:none;font-weight:700;color:var(--bad-fg)">${v.motivo==='sem_vinculo'?'sem vínculo':v.motivo==='saiu_sem_galpao'?'saiu sem passar aqui':'não baixou'}</span></div>`;
+  $('pr-diag').innerHTML=`<div style="margin-top:4px">
+      <span><b>Vendas dos últimos 7 dias:</b> ${r.total?resumo:'nenhuma'}</span>
+      ${r.baixados?`<div class="alerta ok" style="margin:6px 0 0">Pronto, ${r.baixados} venda${r.baixados>1?'s':''} baixada${r.baixados>1?'s':''} do estoque.</div>`:''}
+      ${prob.length?`<div class="alerta bad" style="margin:6px 0 0;font-size:13px"><b>${prob.length} venda${prob.length>1?'s':''} não ${prob.length>1?'baixaram':'baixou'} o estoque.</b>
+        <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Ver quais</summary>${prob.map(linha).join('')}</details>
+        <div class="lin" style="margin-top:8px">
+          ${c.sem_vinculo?`<button class="btn" type="button" style="min-height:38px" id="dg-vinc">Vincular anúncios</button>`:''}
+          ${souAdmin&&podeBaixar.length?`<button class="btn pri" type="button" style="min-height:38px" id="dg-baixar">Dar baixa ${podeBaixar.length>1?'nas '+podeBaixar.length:'nela'}</button>`:''}
+        </div></div>`:''}
+    </div>`;
+  $('dg-vinc')?.addEventListener('click',()=>{prAba='anu';desenharProdutos();});
+  $('dg-baixar')?.addEventListener('click',async ev=>{
+    if(!confirm(`Dar baixa no estoque de ${podeBaixar.length} venda${podeBaixar.length>1?'s':''} que já saíram? Use só se o produto saiu da prateleira do galpão.`))return;
+    ev.target.disabled=true;ev.target.textContent='Dando baixa…';
+    await diagnosticoEstoque(contaId,prVez,podeBaixar.map(v=>v.shipmentId));
+    prodCache={};const v2=prVez;const ps=await produtosDe(contaId,true).catch(()=>null);if(ps&&v2===prVez)desenharProdutos();
+  });
+}
 /* ── Produtos, vínculos e estoque ───────────────────────── */
 let clientesPrep=[], prodCache={}, prAba='prod';
 async function garantirClientes(){
@@ -1529,6 +1563,7 @@ async function desenharProdutos(){
           ${tot.cf?`<span>Em conferência: <b class="tab" style="color:var(--ink)">${tot.cf}</b> unidade${tot.cf>1?'s':''} avisada${tot.cf>1?'s':''} pelo cliente, ainda sem conferir no Receber.</span>`:''}
           ${tot.prob?`<div class="alerta bad" style="margin:0">${tot.prob} produto${tot.prob>1?'s precisam':' precisa'} de atenção. Veja abaixo o que fazer.</div>`:''}
           ${souAdmin?`<div><button type="button" class="link" id="pr-corr" style="font-weight:700">Conferir baixas automáticas do Mercado Livre</button></div><div id="pr-corr-res"></div>`:''}
+          <div id="pr-diag"></div>
         </div>`+ps.map(p=>{
         const r=R(p);
         return `<div class="prow" style="${r.faltaLancar||r.faltamParaVendas?'border:2px solid var(--bad)':''}">
@@ -1555,6 +1590,7 @@ async function desenharProdutos(){
             <button type="button" data-pl="${esc(p.sku)}">Imprimir etiqueta do SKU</button></div></details></div>
         <div id="mv-${esc(p.sku)}" style="width:100%"></div>
       </div>`;}).join('');
+      diagnosticoEstoque(contaId,vez);
       $('pr-lista').querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>formMovimento(ps.find(p=>p.sku===b.dataset.sku),b.dataset.pm));
       $('pr-lista').querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>verMovimentos(b.dataset.pv,ps.find(p=>p.sku===b.dataset.pv)?.estoque));
       $('pr-lista').querySelectorAll('[data-vend]').forEach(b=>b.onclick=()=>verVendidos(ps.find(p=>p.sku===b.dataset.vend)));
