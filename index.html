@@ -1803,7 +1803,7 @@ function ViewDashboardNovo({dados,loading,periodo,setPeriodo,intervalo,onInterva
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'var(--space-3)',gap:'var(--space-3)',flexWrap:'wrap'}}>
           <h2 style={{fontSize:'var(--text-lg)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)'}}>Pedidos</h2>
           <div style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}>
-            <Badge>{NUM(dados?.pedidos?.length||0)} no período</Badge>
+            {!loading&&<Badge>{NUM(dados?.pedidos?.length||0)} no período</Badge>}
           </div>
         </div>
         <TabelaPedidos pedidos={dados?.pedidos} loading={loading} multiConta={multiConta} onRefresh={onRefresh} onIrParaAnuncios={onIrParaAnuncios} resetKey={`${periodo}-${contasAtivas.join(',')}`}/>
@@ -2256,7 +2256,7 @@ function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,r
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'var(--space-3)',gap:'var(--space-3)',flexWrap:'wrap'}}>
           <h2 style={{fontSize:'var(--text-lg)',fontWeight:'var(--weight-bold)',color:'var(--text-strong)'}}>Pedidos</h2>
           <div style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}>
-            <Badge>{NUM(dados?.pedidos?.length||0)} no período</Badge>
+            {!loading&&<Badge>{NUM(dados?.pedidos?.length||0)} no período</Badge>}
           </div>
         </div>
         <TabelaPedidos pedidos={dados?.pedidos} loading={loading} multiConta={multiConta} onRefresh={onRefresh} onIrParaAnuncios={onIrParaAnuncios} resetKey={`${periodo}-${contasAtivas.join(',')}`}/>
@@ -8405,9 +8405,13 @@ function AppLogado({user,erroConexao}){
       localStorage.setItem('mlCacheIdx',JSON.stringify(idx));
     }catch{}
   }
+  // Busca pedida pela pessoa (trocou período, loja, ou clicou em atualizar): esconde os números
+  // até chegar o resultado novo. Recargas automáticas (conserto, reconferência) não piscam a tela.
+  const [ocultarVelhos,setOcultarVelhos]=useState(false);
   async function carregar(force=false){
     if(force!==true&&!descartarSeNecessario())return;
     const currentRequest=++requestId.current;
+    setOcultarVelhos(force!==true);
     const chave=chaveDados();
     const guardado=lerCache(chave);
     if(guardado)aprenderFotos(guardado.r);
@@ -8424,7 +8428,7 @@ function AppLogado({user,erroConexao}){
       if(!mentorado&&r.contas?.length){try{localStorage.setItem('mlContasAtivas',JSON.stringify(r.contas.filter(c=>c.ativa).map(c=>c.id)));}catch{}}
       if(contasAtivas.length===0&&r.contas?.length){pularCarga.current=true;setContasAtivas(r.contas.filter(c=>c.ativa).map(c=>c.id));}
     }catch(e){if(currentRequest===requestId.current){console.warn('Carregar:',e);setErr(msgCurta(e));}}
-    finally{if(currentRequest===requestId.current)setLoading(false);}
+    finally{if(currentRequest===requestId.current){setLoading(false);setOcultarVelhos(false);}}
   }
   // Anuncios conferidos direto no Mercado Livre (ignora a copia guardada, que
   // so atualiza de madrugada). Troca so a lista de anuncios; o resto do periodo fica.
@@ -8533,7 +8537,7 @@ function AppLogado({user,erroConexao}){
     return {anuncios:lista,hora,falhas,contas:r.contas||dados?.contas||[],usadas};
   }
   // Com numeros guardados deste periodo na tela, nao esconde nada enquanto atualiza
-  const telaCarregando=loading&&!(dados&&dados._chave===chaveDados());
+  const telaCarregando=loading&&(ocultarVelhos||!(dados&&dados._chave===chaveDados()));
   const toggleConta=id=>setContasAtivas(a=>a.includes(id)?(a.length>1?a.filter(x=>x!==id):a):[...a,id]);
   const escolherPeriodo=p=>{setIntervalo(null);setPeriodo(p);};
   const abrirMentorado=m=>{setMentorado(m.souEu?null:m);setContasAtivas([]);setView('dashboard');};
@@ -8591,7 +8595,7 @@ function AppLogado({user,erroConexao}){
           maxWidth:'var(--layout-max-content)',width:'100%',minWidth:0,animation:'rise var(--duration-slow) var(--ease-out)'}}>
           {view!=='aovivo'&&view!=='reclamacoes'&&<div className="workspace-status" role="status" aria-live="polite">
             <span className={loading?'spin':undefined}><Icon name={loading?'loader-circle':err?'circle-alert':'circle-check'} size={14} color={err?'var(--status-danger-fg)':'var(--text-accent)'}/></span>
-            <span title={dados?.tempos?Object.entries(dados.tempos).map(([k,v])=>`${k}: ${(v/1000).toFixed(1)}s`).join('  ·  '):undefined}>{loading?(dados?._doCache&&dados._chave===chaveDados()?<>Mostrando os números de <time>{dados._doCache}</time> · atualizando…</>:'Atualizando dados…'):err?'Atualização não concluída':dados?.hora?<>Dados recebidos às <time>{dados.hora}</time></>:'Aguardando dados'}</span>
+            <span title={dados?.tempos?Object.entries(dados.tempos).map(([k,v])=>`${k}: ${(v/1000).toFixed(1)}s`).join('  ·  '):undefined}>{loading?'Atualizando dados…':err?'Atualização não concluída':dados?.hora?<>Dados recebidos às <time>{dados.hora}</time></>:'Aguardando dados'}</span>
             {!loading&&dados?.conferencia&&(()=>{const c=dados.conferencia;const ok=c.ok;const err=c.contas?.some(x=>x.ok===null);
               return <span title={(c.contas||[]).map(x=>`${x.conta}: ML ${x.ml??'?'} vendas (${x.mlCanc??'?'} canceladas) · sistema ${x.indice} (${x.indiceCanc} canceladas)${x.erro?' · '+x.erro:''}`).join('\n')}
                 style={{display:'inline-flex',alignItems:'center',gap:4,color:ok?'var(--status-success-fg)':err?'var(--text-subtle)':'var(--status-warning-fg)',fontWeight:'var(--weight-semibold)'}}>
