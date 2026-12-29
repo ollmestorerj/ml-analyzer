@@ -1916,7 +1916,7 @@ function linhaAnuncio(a){
     <input type="checkbox" data-sel="${esc(a.chave)}" aria-label="Selecionar ${esc(a.titulo)}" style="width:22px;height:22px;flex:none;accent-color:var(--orange-d);cursor:pointer">
     ${a.foto?`<img src="${esc(a.foto)}" alt="" width="44" height="44" style="border-radius:6px;object-fit:cover">`:''}
     <div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 200px"><b style="font-size:14px;color:var(--ink)">${esc(a.titulo)}</b>
-      <span style="font-size:12px;color:var(--muted)">${a.variacaoTexto?esc(a.variacaoTexto)+' · ':''}<span class="mono">${esc(a.itemId)}</span></span>
+      <span style="font-size:12px;color:var(--muted)">${a.variacaoTexto?esc(a.variacaoTexto)+' · ':''}<span class="mono">${esc(a.itemId)}</span>${a.status&&a.status!=='active'?` · <b style="color:var(--warn-fg)">${a.status==='paused'?'pausado':a.status==='closed'?'finalizado':esc(a.status)}</b>`:''}${a.vendeuNoPrep&&!a.receita.length?' · <b style="color:var(--bad-fg)">tem venda no prep</b>':''}</span>
       <span style="display:flex;flex-wrap:wrap;gap:4px" id="vchips-${esc(a.chave)}">${chipsReceita(a)}</span></div>
     <button class="btn ${a.receita.length?'':'pri'}" type="button" style="min-height:40px" data-vc="${esc(a.chave)}">${a.receita.length?'Alterar':'Vincular'}</button>
     <div id="vc-${esc(a.chave)}" style="width:100%"></div>
