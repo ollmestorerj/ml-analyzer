@@ -205,6 +205,14 @@ details.mais>div button:hover{background:var(--sunken)}
 .secao .seta{font-size:18px;color:var(--muted);width:18px;text-align:center}
 .secao .corpo-sec{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
 .sub-mod{display:flex;flex-direction:column;gap:8px}
+.est-tab{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.est-l{display:grid;grid-template-columns:minmax(0,1fr) 70px 80px 80px;gap:10px;align-items:center;padding:8px 12px;font-size:13px;border-top:1px solid var(--line-soft)}
+.est-l.est-a{grid-template-columns:minmax(0,1fr) 70px minmax(120px,auto)}
+.est-l:first-child{border-top:0}
+.est-l>span:not(:first-child){text-align:right}
+.est-h{background:var(--bg-soft,#F4F4F1);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.est-l.falta{background:var(--bad-bg,#FDECEC);color:var(--bad-fg)}
+.est-l.semv{background:var(--warn-bg)}
 .sub-mod+.sub-mod{margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}
 .sub-mod-h{display:flex;align-items:center;gap:10px;padding:2px 2px 0}
 .sub-mod-h .barra-cor{width:8px;height:22px;border-radius:3px;flex:none}
@@ -681,7 +689,49 @@ function desenhar(){
       ${aberta?`<div class="corpo-sec">${corpo}</div>`:''}
     </section>`;
   }).join('');
-  $('secoes').innerHTML=secoes||`<div class="vazio"><b>${dia==='hoje'?'Nada para sair hoje':'Nada para amanhã ainda'}</b>${dia==='hoje'?'Quando entrar venda de um cliente do prep, ela aparece aqui sozinha.':'As vendas de amanhã aparecem aqui a partir das 15h.'}</div>`;
+  // Estoque necessário para as vendas que faltam: por loja, por produto e por anúncio vinculado
+  const estoqueHtml=(()=>{
+    const faltam=base.filter(p=>p.momento!=='pronto');
+    if(!faltam.length)return '';
+    const lojas={};
+    faltam.forEach(p=>{
+      const k=lojaDe(p), L=(lojas[k]=lojas[k]||{nome:p.clienteNome||p.contaId||'Loja',anuncios:{},prod:{}});
+      (p.itens||[]).forEach(it=>{
+        const q=Number(it.qtd)||1, ka=`${it.itemId||it.titulo}|${it.variacao||''}`;
+        const A=(L.anuncios[ka]=L.anuncios[ka]||{titulo:it.titulo||it.itemId||'Anúncio',vendidas:0,receita:it.receita||null});
+        A.vendidas+=q;
+        (it.receita||[]).forEach(r=>{const P=(L.prod[r.sku]=L.prod[r.sku]||{sku:r.sku,nome:r.nome||'',precisa:0,estoque:r.estoque});P.precisa+=(Number(r.qtd)||1)*q;});
+      });
+    });
+    const ordem=Object.values(lojas).sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
+    const temFalta=ordem.some(L=>Object.values(L.prod).some(P=>P.estoque!=null&&P.precisa>P.estoque)||Object.values(L.anuncios).some(A=>!A.receita));
+    const aberta=abertas._estoque??temFalta;
+    const cartoes=!aberta?'':ordem.map(L=>{
+      const prods=Object.values(L.prod).sort((a,b)=>((b.estoque!=null&&b.precisa>b.estoque)-(a.estoque!=null&&a.precisa>a.estoque))||b.precisa-a.precisa);
+      const ans=Object.values(L.anuncios).sort((a,b)=>(Boolean(a.receita)-Boolean(b.receita))||b.vendidas-a.vendidas);
+      const nFalta=prods.filter(P=>P.estoque!=null&&P.precisa>P.estoque).length, nSemV=ans.filter(A=>!A.receita).length;
+      return `<div class="sub-mod">
+        <div class="sub-mod-h"><span class="barra-cor" style="background:var(--ink)"></span><b>${esc(L.nome)}</b>
+          <span class="dica">${nFalta?`<span style="color:var(--bad-fg);font-weight:700">falta estoque em ${nFalta} produto${nFalta>1?'s':''}</span>`:'estoque dá conta'}${nSemV?` · <span style="color:var(--warn-fg);font-weight:700">${nSemV} anúncio${nSemV>1?'s':''} sem vínculo</span>`:''}</span></div>
+        <div class="est-tab">
+          <div class="est-l est-h"><span>Produto</span><span>Precisa</span><span>No galpão</span><span></span></div>
+          ${prods.map(P=>{const f=P.estoque!=null&&P.precisa>P.estoque;return `<div class="est-l${f?' falta':''}"><span><b class="tab">${esc(P.sku)}</b> ${esc(P.nome)}</span><span class="tab"><b>${P.precisa}</b></span><span class="tab">${P.estoque==null?'—':P.estoque}</span><span>${P.estoque==null?'':f?`<b>falta ${P.precisa-P.estoque}</b>`:'ok'}</span></div>`;}).join('')||'<div class="est-l"><span style="color:var(--muted)">Nenhum anúncio vinculado</span></div>'}
+        </div>
+        <div class="est-tab">
+          <div class="est-l est-h est-a"><span>Anúncio vendido</span><span>Vendidas</span><span>Vínculo</span></div>
+          ${ans.map(A=>`<div class="est-l est-a${A.receita?'':' semv'}"><span>${esc(A.titulo)}</span><span class="tab"><b>${A.vendidas}</b></span><span>${A.receita?A.receita.map(r=>`<span class="tab">${r.qtd}× ${esc(r.sku)}</span>`).join(' + '):'<b>sem vínculo</b>'}</span></div>`).join('')}
+        </div>
+      </div>`;}).join('');
+    return `<section class="secao" style="grid-column:1/-1">
+      <button type="button" data-sec="_estoque" aria-expanded="${aberta}">
+        <span class="barra-cor" style="background:var(--ink)"></span>
+        <span class="nome"><b>ESTOQUE PARA AS VENDAS</b><span>${temFalta?'<span style="color:var(--bad-fg)">tem produto faltando ou sem vínculo</span>':'o estoque dá conta das vendas que faltam'}</span></span>
+        <span class="seta" aria-hidden="true">${aberta?'▾':'▸'}</span>
+      </button>
+      ${aberta?`<div class="corpo-sec">${cartoes}</div>`:''}
+    </section>`;
+  })();
+  $('secoes').innerHTML=(secoes?estoqueHtml+secoes:'')||`<div class="vazio"><b>${dia==='hoje'?'Nada para sair hoje':'Nada para amanhã ainda'}</b>${dia==='hoje'?'Quando entrar venda de um cliente do prep, ela aparece aqui sozinha.':'As vendas de amanhã aparecem aqui a partir das 15h.'}</div>`;
   $('secoes').querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>{const id=b.dataset.sec;abertas[id]=b.getAttribute('aria-expanded')!=='true';desenhar();});
   $('secoes').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>{detAberto[b.dataset.det]=!detAberto[b.dataset.det];desenhar();});
   $('secoes').querySelectorAll('[data-feitos]').forEach(b=>b.onclick=()=>{feitosAbertos[b.dataset.feitos]=!feitosAbertos[b.dataset.feitos];desenhar();});
