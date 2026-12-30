@@ -1075,18 +1075,82 @@ function htmlCobranca(c,admin,online){
     ${pg?`<div style="font-size:13px;color:var(--ok-fg);background:var(--ok-bg);border-radius:8px;padding:8px 10px">✓ ${brl(pg.valor)} · ${esc(pg.forma)} · ${dataBR(pg.data)}${pg.obs?` · ${esc(pg.obs)}`:''}${admin&&pg.registradoPor?` · registrado por ${esc(String(pg.registradoPor).split('@')[0])}`:''}
       ${pg.comprovanteId?` · <button type="button" class="link" data-comp="${esc(pg.comprovanteId)}" style="color:var(--ok-fg)">ver comprovante</button>`:''}${pg.reciboUrl?` · <a href="${esc(pg.reciboUrl)}" target="_blank" rel="noopener" style="color:var(--ok-fg)">recibo InfinitePay</a>`:''}</div>`:''}
     ${c.linhas.length?`<details><summary style="font-size:13px;font-weight:800;cursor:pointer;min-height:28px">O que foi cobrado (${c.linhas.length} ${c.linhas.length===1?'item':'itens'})</summary>
-      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px">${c.linhas.map(l=>`<tr><td style="padding:6px 0;border-bottom:1px solid var(--line-soft)">${esc(l.nome)}</td><td class="tab" style="text-align:right;border-bottom:1px solid var(--line-soft)">${l.qtd} × ${brl(l.unit)}</td><td class="tab" style="text-align:right;font-weight:800;border-bottom:1px solid var(--line-soft)">${brl(l.total)}</td></tr>`).join('')}</table>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px">${c.linhas.map(l=>`<tr><td style="padding:6px 0;border-bottom:1px solid var(--line-soft)">${esc(l.nome)}${admin&&l.ajustado?` <span style="color:var(--warn-fg);font-weight:700">· editado (era ${l.original.qtd} × ${brl(l.original.unit)})</span>`:''}${admin&&l.extra?' <span style="color:var(--warn-fg);font-weight:700">· lançado à mão</span>':''}</td><td class="tab" style="text-align:right;border-bottom:1px solid var(--line-soft)">${l.qtd} × ${brl(l.unit)}</td><td class="tab" style="text-align:right;font-weight:800;border-bottom:1px solid var(--line-soft)">${brl(l.total)}</td></tr>`).join('')}</table>
       </details>`:'<span style="font-size:13px;color:var(--muted)">Nada cobrado ainda.</span>'}
+    ${admin&&(c.linhasRemovidas||[]).length?`<div style="font-size:12px;color:var(--muted)">Fora da conta: ${c.linhasRemovidas.map(l=>`${esc(l.nome)} (${brl(l.total)})`).join(' · ')}</div>`:''}
+    ${admin&&(c.fullJaPagos||[]).length?`<div style="font-size:12px;color:var(--muted)">Full já pago, fora da conta: ${c.fullJaPagos.map(x=>`Full ${dataBR(x.dataFull).slice(0,5)} (${x.etiquetas} etiquetas)`).join(' · ')}</div>`:''}
     ${(c.previstos||0)>0&&!pg?`<div style="font-size:12px;color:var(--warn-fg)">Inclui ${c.previstos} envio${c.previstos>1?'s':''} previsto${c.previstos>1?'s':''} (já na fila para sair até ${dataBR(c.ate)}). Se algum não sair, sai da conta sozinho.</div>`:''}
     ${(c.full||[]).length?`<div style="display:flex;flex-direction:column;gap:4px">${c.full.map(x=>`<div style="font-size:13px;color:var(--body);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span><b>Full ${dataBR(x.dataFull).slice(0,5)}</b> · ${x.etiquetas} etiquetas · ${x.envioPorNos?(x.volumesTam?`redespacho ${textoVolumes(x.volumesTam)}`:`frete ${brl(x.valorEnvio||0)}${x.volumes?` (${x.volumes} vol.)`:''}`):'<span style="color:var(--warn-fg);font-weight:700">sem redespacho</span>'}</span>
       ${admin&&!pg&&!x.envioPorNos?`<button type="button" class="btn" data-fullfrete="${esc(x.id)}" data-conta="${esc(c.contaId)}" style="min-height:32px;font-size:12px;padding:0 10px">Nós levamos? Cobrar redespacho</button>`:''}</div>`).join('')}</div>`:''}
     ${admin&&(c.avisos||[]).length?`<div style="font-size:12px;color:var(--muted)">WhatsApp: ${c.avisos.slice(-3).map(a=>`${a.tipo==='link'?'link do cartão':'cobrança'} ${a.telefone==='copiado e colado'?'mandada por vocês':'enviada'} ${new Date(a.em).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`).join(' · ')}</div>`:''}
+    ${admin&&!pg&&c.tipo!=='mensalidade'?`<div class="lin" style="align-items:center"><button class="btn" type="button" data-editar="${esc(c.id)}">Editar valores</button>${c.editada?`<span style="font-size:12px;color:var(--warn-fg);font-weight:700">Valores editados à mão${c.ajustes?.por?` por ${esc(String(c.ajustes.por).split('@')[0])}`:''}</span>`:''}</div><div id="ed-${esc(c.id)}"></div>`:''}
     ${admin&&!pg&&c.valor>0?`<div class="lin"><button class="btn pri" type="button" data-pagar="${esc(c.id)}">Registrar pagamento</button>
       <button class="btn" type="button" data-zap="escolha" data-id="${esc(c.id)}" ${c.situacao==='em_andamento'?'title="A quinzena ainda está contando: o valor pode subir"':''}>Cobrar no WhatsApp</button>
       ${online?`<button class="btn" type="button" data-zap="link" data-id="${esc(c.id)}">Mandar link do cartão</button><button class="btn" type="button" data-link="${esc(c.id)}">Copiar link</button>`:''}</div><div id="pg-${esc(c.id)}"></div>`:''}
     ${admin&&pg?`<div class="lin"><button class="btn" type="button" data-desfazer="${esc(c.id)}" style="min-height:38px;font-size:13px">Desfazer pagamento</button></div>`:''}
   </article>`;
+}
+/* Editar a cobrança: tirar item já pago, mudar quantidade/valor, tirar Full já pago, lançar avulsos */
+const numEd=v=>{const t=String(v??'').trim();if(!t||t==='-')return NaN;const n=Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t);return Number.isFinite(n)?n:NaN;};
+function formEditarCobranca(c){
+  const box=$('ed-'+c.id); if(!box)return;
+  if(box.innerHTML){box.innerHTML='';return;}
+  const base=[...c.linhas.filter(l=>!l.extra).map(l=>({id:l.id,nome:l.nome,orig:l.original||{qtd:l.qtd,unit:l.unit},qtd:l.qtd,unit:l.unit,remover:false})),
+    ...(c.linhasRemovidas||[]).map(l=>({id:l.id,nome:l.nome,orig:{qtd:l.qtd,unit:l.unit},qtd:l.qtd,unit:l.unit,remover:true}))];
+  const fulls=[...(c.full||[]).map(x=>({id:x.id,dataFull:x.dataFull,etiquetas:x.etiquetas,fora:false})),...(c.fullJaPagos||[]).map(x=>({id:x.id,dataFull:x.dataFull,etiquetas:x.etiquetas,fora:true}))];
+  const extras=(c.ajustes?.extras||[]).map(x=>({nome:x.nome,valor:String(x.valor).replace('.',',')}));
+  const desenhar_=()=>{
+    const tot=base.reduce((s,l)=>s+(l.remover?0:(numEd(l.qtd)||0)*(numEd(l.unit)||0)),0)+extras.reduce((s,x)=>s+(numEd(x.valor)||0),0);
+    box.innerHTML=`<div class="cad" style="gap:10px;background:var(--sunken);border-color:transparent;margin-top:4px">
+      <b style="font-size:15px;color:var(--ink)">Editar ${esc(c.nome)}</b>
+      <div style="display:flex;flex-direction:column;gap:6px">${base.map((l,i)=>`<div class="lin" style="align-items:center;gap:8px;${l.remover?'opacity:.55':''}">
+          <span style="flex:1 1 220px;font-size:13px;font-weight:700;color:var(--ink);${l.remover?'text-decoration:line-through':''}">${esc(l.nome)}</span>
+          <input data-eq="${i}" inputmode="decimal" value="${esc(String(l.qtd).replace('.',','))}" aria-label="Quantidade" style="width:70px" ${l.remover?'disabled':''}>
+          <span style="color:var(--muted)">×</span>
+          <input data-eu="${i}" inputmode="decimal" value="${esc(Number(l.unit).toFixed(2).replace('.',','))}" aria-label="Valor unitário" style="width:96px" ${l.remover?'disabled':''}>
+          <label style="flex:none;flex-direction:row;align-items:center;gap:6px;font-size:13px;font-weight:600;min-width:150px"><input type="checkbox" data-er="${i}" ${l.remover?'checked':''} style="width:18px;height:18px;min-height:0">Tirar (já pago)</label></div>`).join('')||'<span style="font-size:13px;color:var(--muted)">Nenhum item calculado.</span>'}</div>
+      ${fulls.length?`<div style="display:flex;flex-direction:column;gap:4px"><b style="font-size:13px">Envios Full</b>${fulls.map((x,i)=>`<label style="flex:none;flex-direction:row;align-items:center;gap:8px;font-size:13px;font-weight:600"><input type="checkbox" data-ef="${i}" ${x.fora?'checked':''} style="width:18px;height:18px;min-height:0">Full ${dataBR(x.dataFull).slice(0,5)} · ${x.etiquetas} etiquetas · <span style="color:var(--muted)">marcar = já pago, não cobrar</span></label>`).join('')}</div>`:''}
+      <div style="display:flex;flex-direction:column;gap:6px"><b style="font-size:13px">Lançar à mão</b>
+        ${extras.map((x,i)=>`<div class="lin" style="align-items:center;gap:8px"><input data-xn="${i}" value="${esc(x.nome)}" placeholder="Descrição" style="flex:1 1 220px"><input data-xv="${i}" inputmode="decimal" value="${esc(x.valor)}" placeholder="0,00" style="width:110px" aria-label="Valor"><button class="btn" type="button" data-xr="${i}" style="min-height:36px">Tirar</button></div>`).join('')}
+        <div class="lin" style="gap:6px">
+          <button class="btn" type="button" data-xadd="Valor de entrada">+ Valor de entrada</button>
+          <button class="btn" type="button" data-xadd="Saldo anterior">+ Saldo anterior</button>
+          <button class="btn" type="button" data-xadd="Desconto" data-neg="1">+ Desconto</button>
+          <button class="btn" type="button" data-xadd="">+ Outro</button></div>
+        <span style="font-size:12px;color:var(--muted)">Desconto ou crédito: valor com sinal de menos, ex.: -50,00.</span></div>
+      <div class="lin" style="align-items:center"><b class="tab" style="font-size:18px;color:var(--ink)">Novo total: ${brl(Math.max(0,tot))}</b>
+        <button class="btn pri" type="button" id="ed-ok">Salvar</button>${c.editada?'<button class="btn" type="button" id="ed-limpar">Voltar ao calculado</button>':''}<button class="btn" type="button" id="ed-x">Cancelar</button></div>
+    </div>`;
+    const q=sel=>box.querySelectorAll(sel);
+    q('[data-eq]').forEach(x=>x.oninput=()=>{base[x.dataset.eq].qtd=x.value;});
+    q('[data-eu]').forEach(x=>x.oninput=()=>{base[x.dataset.eu].unit=x.value;});
+    q('[data-eq],[data-eu],[data-xv]').forEach(x=>x.onchange=desenhar_);
+    q('[data-er]').forEach(x=>x.onchange=()=>{base[x.dataset.er].remover=x.checked;desenhar_();});
+    q('[data-ef]').forEach(x=>x.onchange=()=>{fulls[x.dataset.ef].fora=x.checked;});
+    q('[data-xn]').forEach(x=>x.oninput=()=>{extras[x.dataset.xn].nome=x.value;});
+    q('[data-xv]').forEach(x=>x.oninput=()=>{extras[x.dataset.xv].valor=x.value;});
+    q('[data-xr]').forEach(x=>x.onclick=()=>{extras.splice(Number(x.dataset.xr),1);desenhar_();});
+    q('[data-xadd]').forEach(x=>x.onclick=()=>{extras.push({nome:x.dataset.xadd,valor:x.dataset.neg?'-':''});desenhar_();const ult=box.querySelector(`[data-${x.dataset.xadd?'xv':'xn'}="${extras.length-1}"]`);ult?.focus();});
+    $('ed-x').onclick=()=>{box.innerHTML='';};
+    const salvar=async(args,btn)=>{btn.disabled=true;btn.textContent='Salvando…';
+      try{await chamar('prepCobrancaAjustar',{id:c.id,...args},60);som(true);carregarFatura();}
+      catch(e){btn.disabled=false;btn.textContent='Salvar';erro(/not.?found|internal/i.test(e.message||'')?'Falta o deploy':'Não salvou',/not.?found|internal/i.test(e.message||'')?'A edição da fatura entra depois do deploy das funções.':esc(e.message));}};
+    if($('ed-limpar'))$('ed-limpar').onclick=e=>salvar({limpar:true},e.currentTarget);
+    $('ed-ok').onclick=e=>{
+      const linhas={};
+      for(const l of base){
+        if(l.remover){linhas[l.id]={remover:true};continue;}
+        const qn=numEd(l.qtd),un=numEd(l.unit);
+        if(!Number.isFinite(qn)||!Number.isFinite(un)){erro('Valor inválido',`Confira a quantidade e o valor de "${esc(l.nome)}".`);return;}
+        if(qn!==l.orig.qtd||Math.round(un*100)!==Math.round(l.orig.unit*100))linhas[l.id]={qtd:qn,unit:un};
+      }
+      const ex=[];for(const x of extras){const v=numEd(x.valor);if(!x.nome.trim()&&!String(x.valor).trim())continue;
+        if(!x.nome.trim()||!Number.isFinite(v)||!v){erro('Item à mão incompleto','Preencha a descrição e o valor (ex.: 150,00 ou -50,00).');return;}ex.push({nome:x.nome.trim(),valor:v});}
+      salvar({linhas,extras:ex,fullExcluidos:fulls.filter(x=>x.fora).map(x=>x.id)},e.currentTarget);
+    };
+  };
+  desenhar_();
 }
 function desenharCobrancas(alvo,f){
   const cs=f.cobrancas||[], atr=f.atrasadas||[];
@@ -1114,6 +1178,7 @@ function desenharCobrancas(alvo,f){
     try{const r=await chamar('prepFatura',{contaId:ftEstado.contaId,mes:ftEstado.mes,vencimentoDia:$('ft-venc-dia').value?dia:undefined,cobrancaDesde:$('ft-desde').value||undefined,whatsapp:$('ft-zap').value,grupo,cobrancaAuto:$('ft-auto').checked},120);desenharCobrancas(alvo,r);som(true);}
     catch(err){b.disabled=false;b.textContent='Salvar';erro('Não salvou',esc(err.message));}};
   alvo.querySelectorAll('[data-pagar]').forEach(b=>b.onclick=()=>formPagamento(alvo,[...cs,...atr].find(c=>c.id===b.dataset.pagar)));
+  alvo.querySelectorAll('[data-editar]').forEach(b=>b.onclick=()=>formEditarCobranca([...cs,...atr].find(c=>c.id===b.dataset.editar)));
   alvo.querySelectorAll('[data-comp]').forEach(b=>b.onclick=()=>verComprovantePag(b.dataset.comp));
   alvo.querySelectorAll('[data-zap]').forEach(b=>b.onclick=()=>formWhatsApp(alvo,b.dataset.id,b.dataset.zap,f));
   // Abre o envio Full ja com "Nos levamos" marcado e o frete da tabela
