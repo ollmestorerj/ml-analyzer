@@ -1100,8 +1100,9 @@ function formEditarCobranca(c){
     ...(c.linhasRemovidas||[]).map(l=>({id:l.id,nome:l.nome,orig:{qtd:l.qtd,unit:l.unit},qtd:l.qtd,unit:l.unit,remover:true}))];
   const fulls=[...(c.full||[]).map(x=>({id:x.id,dataFull:x.dataFull,etiquetas:x.etiquetas,fora:false})),...(c.fullJaPagos||[]).map(x=>({id:x.id,dataFull:x.dataFull,etiquetas:x.etiquetas,fora:true}))];
   const extras=(c.ajustes?.extras||[]).map(x=>({nome:x.nome,valor:String(x.valor).replace('.',',')}));
+  const totalAgora=()=>base.reduce((s,l)=>s+(l.remover?0:(numEd(l.qtd)||0)*(numEd(l.unit)||0)),0)+extras.reduce((s,x)=>s+(numEd(x.valor)||0),0);
   const desenhar_=()=>{
-    const tot=base.reduce((s,l)=>s+(l.remover?0:(numEd(l.qtd)||0)*(numEd(l.unit)||0)),0)+extras.reduce((s,x)=>s+(numEd(x.valor)||0),0);
+    const tot=totalAgora();
     box.innerHTML=`<div class="cad" style="gap:10px;background:var(--sunken);border-color:transparent;margin-top:4px">
       <b style="font-size:15px;color:var(--ink)">Editar ${esc(c.nome)}</b>
       <div style="display:flex;flex-direction:column;gap:6px">${base.map((l,i)=>`<div class="lin" style="align-items:center;gap:8px;${l.remover?'opacity:.55':''}">
@@ -1119,25 +1120,26 @@ function formEditarCobranca(c){
           <button class="btn" type="button" data-xadd="Desconto" data-neg="1">+ Desconto</button>
           <button class="btn" type="button" data-xadd="">+ Outro</button></div>
         <span style="font-size:12px;color:var(--muted)">Desconto ou crédito: valor com sinal de menos, ex.: -50,00.</span></div>
-      <div class="lin" style="align-items:center"><b class="tab" style="font-size:18px;color:var(--ink)">Novo total: ${brl(Math.max(0,tot))}</b>
-        <button class="btn pri" type="button" id="ed-ok">Salvar</button>${c.editada?'<button class="btn" type="button" id="ed-limpar">Voltar ao calculado</button>':''}<button class="btn" type="button" id="ed-x">Cancelar</button></div>
+      <div class="lin" style="align-items:center"><b class="tab" style="font-size:18px;color:var(--ink)">Novo total: <span data-edtot>${brl(Math.max(0,tot))}</span></b>
+        <button class="btn pri" type="button" data-edok>Salvar</button>${c.editada?'<button class="btn" type="button" data-edlimpar>Voltar ao calculado</button>':''}<button class="btn" type="button" data-edx>Cancelar</button></div>
     </div>`;
     const q=sel=>box.querySelectorAll(sel);
-    q('[data-eq]').forEach(x=>x.oninput=()=>{base[x.dataset.eq].qtd=x.value;});
-    q('[data-eu]').forEach(x=>x.oninput=()=>{base[x.dataset.eu].unit=x.value;});
-    q('[data-eq],[data-eu],[data-xv]').forEach(x=>x.onchange=desenhar_);
+    // Total atualiza na hora SEM redesenhar o quadro (redesenhar no meio do clique engolia o "Salvar")
+    const atTot=()=>{const t=box.querySelector('[data-edtot]');if(t)t.textContent=brl(Math.max(0,totalAgora()));};
+    q('[data-eq]').forEach(x=>x.oninput=()=>{base[x.dataset.eq].qtd=x.value;atTot();});
+    q('[data-eu]').forEach(x=>x.oninput=()=>{base[x.dataset.eu].unit=x.value;atTot();});
     q('[data-er]').forEach(x=>x.onchange=()=>{base[x.dataset.er].remover=x.checked;desenhar_();});
     q('[data-ef]').forEach(x=>x.onchange=()=>{fulls[x.dataset.ef].fora=x.checked;});
     q('[data-xn]').forEach(x=>x.oninput=()=>{extras[x.dataset.xn].nome=x.value;});
-    q('[data-xv]').forEach(x=>x.oninput=()=>{extras[x.dataset.xv].valor=x.value;});
+    q('[data-xv]').forEach(x=>x.oninput=()=>{extras[x.dataset.xv].valor=x.value;atTot();});
     q('[data-xr]').forEach(x=>x.onclick=()=>{extras.splice(Number(x.dataset.xr),1);desenhar_();});
     q('[data-xadd]').forEach(x=>x.onclick=()=>{extras.push({nome:x.dataset.xadd,valor:x.dataset.neg?'-':''});desenhar_();const ult=box.querySelector(`[data-${x.dataset.xadd?'xv':'xn'}="${extras.length-1}"]`);ult?.focus();});
-    $('ed-x').onclick=()=>{box.innerHTML='';};
+    box.querySelector('[data-edx]').onclick=()=>{box.innerHTML='';};
     const salvar=async(args,btn)=>{btn.disabled=true;btn.textContent='Salvando…';
       try{await chamar('prepCobrancaAjustar',{id:c.id,...args},60);som(true);carregarFatura();}
       catch(e){btn.disabled=false;btn.textContent='Salvar';erro(/not.?found|internal/i.test(e.message||'')?'Falta o deploy':'Não salvou',/not.?found|internal/i.test(e.message||'')?'A edição da fatura entra depois do deploy das funções.':esc(e.message));}};
-    if($('ed-limpar'))$('ed-limpar').onclick=e=>salvar({limpar:true},e.currentTarget);
-    $('ed-ok').onclick=e=>{
+    const lp=box.querySelector('[data-edlimpar]');if(lp)lp.onclick=e=>salvar({limpar:true},e.currentTarget);
+    box.querySelector('[data-edok]').onclick=e=>{
       const linhas={};
       for(const l of base){
         if(l.remover){linhas[l.id]={remover:true};continue;}
