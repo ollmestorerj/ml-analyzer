@@ -900,6 +900,39 @@ function TelaConectar({user,onOk,erro}){
   );
 }
 /* ══ EXIBIÇÃO DE CUSTO (somente leitura) ════════════════════ */
+// Nota cheia: o que o cliente pagou a mais (frete + juros do parcelamento). Fica FORA do faturamento:
+// é só para ver o impacto na nota e no imposto, e precificar.
+function CartaoNotaCheia({pedidos}){
+  const [aberto,setAberto]=useState(false);
+  const vivos=(pedidos||[]).filter(p=>p.status!=='cancelled'&&Number(p.valor)>0);
+  const com=vivos.filter(p=>p.pagoCliente!=null);
+  if(!com.length)return null;
+  const soma=l=>{let prod=0,fc=0,jc=0,imp=0;l.forEach(p=>{const v=Number(p.valor)||0,f=Number(p.freteCliente)||0,j=Number(p.jurosCliente)||0,i=Number(p.imposto)||0;prod+=v;fc+=f;jc+=j;if(v>0&&i>0)imp+=(f+j)*(i/v);});return {prod,fc,jc,extra:fc+jc,imp,n:l.length};};
+  const t=soma(com), falta=vivos.length-com.length;
+  const contas={};com.forEach(p=>{const k=p.conta||p.contaId||'—';(contas[k]=contas[k]||[]).push(p);});
+  const linhas=Object.entries(contas).map(([c,l])=>({c,...soma(l)})).sort((a,b)=>b.extra-a.extra);
+  return (
+    <div className="attention" style={{borderBottom:'1px solid var(--border-default)',flexWrap:'wrap'}}>
+      <div className="attention-copy" style={{flex:'1 1 320px'}}>
+        <Icon name="receipt" color="var(--text-muted)"/>
+        <span>
+          <strong>Nota cheia: {BRL(t.extra)} a mais · fora do faturamento</strong><br/>
+          Frete pago pelos clientes {BRL(t.fc)} · juros do parcelamento {BRL(t.jc)} · imposto a mais ≈ {BRL(t.imp)}
+          {t.prod>0?<> · nota cheia {BRL(t.prod+t.extra)} (+{PCT(t.extra/t.prod*100)})</>:null}
+          {falta>0?<><br/><span style={{color:'var(--text-subtle)'}}>Completando {NUM(falta)} venda{falta>1?'s':''} com o Mercado Livre…</span></>:null}
+        </span>
+      </div>
+      {linhas.length>1&&<Btn variant="neutral" size="sm" icon={aberto?'chevron-up':'chevron-down'} onClick={()=>setAberto(v=>!v)}>{aberto?'Fechar':'Por conta'}</Btn>}
+      {aberto&&<div style={{flex:'1 1 100%',overflowX:'auto'}}>
+        <table className="tab" style={{width:'100%',borderCollapse:'collapse',fontSize:'var(--text-xs)',marginTop:8}}>
+          <thead><tr style={{color:'var(--text-subtle)',textAlign:'right'}}><th style={{textAlign:'left',padding:'4px 6px'}}>Conta</th><th style={{padding:'4px 6px'}}>Faturamento</th><th style={{padding:'4px 6px'}}>Frete do cliente</th><th style={{padding:'4px 6px'}}>Juros</th><th style={{padding:'4px 6px'}}>A mais na nota</th><th style={{padding:'4px 6px'}}>Imposto a mais</th></tr></thead>
+          <tbody>{linhas.map(x=><tr key={x.c} style={{borderTop:'1px solid var(--border-subtle)',textAlign:'right'}}><td style={{textAlign:'left',padding:'4px 6px',fontWeight:700}}>{x.c}</td><td style={{padding:'4px 6px'}}>{BRL(x.prod)}</td><td style={{padding:'4px 6px'}}>{BRL(x.fc)}</td><td style={{padding:'4px 6px'}}>{BRL(x.jc)}</td><td style={{padding:'4px 6px',fontWeight:700}}>{BRL(x.extra)} <span style={{color:'var(--text-subtle)',fontWeight:400}}>({PCT(x.prod>0?x.extra/x.prod*100:0)})</span></td><td style={{padding:'4px 6px'}}>≈ {BRL(x.imp)}</td></tr>)}</tbody>
+        </table>
+        <div style={{fontSize:'var(--text-2xs)',color:'var(--text-subtle)',marginTop:4}}>Imposto a mais = valor a mais × imposto cadastrado nos custos de cada produto. Produto sem imposto cadastrado entra com zero.</div>
+      </div>}
+    </div>
+  );
+}
 function CustoDisplay({valor,onIrParaAnuncios,pedido}){
   if(!valor) return (
     <button onClick={()=>onIrParaAnuncios?.(pedido?{sku:pedido.sku&&pedido.sku!=='—'?String(pedido.sku):null,itemId:pedido.itemId||null}:undefined)} title="Cadastrar o custo deste produto"
@@ -1536,6 +1569,7 @@ function ViewDashboardNovo({dados,loading,periodo,setPeriodo,intervalo,onInterva
           </Btn>
         </div>
       )}
+      {!loading&&<CartaoNotaCheia pedidos={dados?.pedidos}/>}
       {!loading&&(m.semCusto>0||negativos>0)&&<section aria-label="Pontos de atenção">
         {m.semCusto>0&&<div className="attention"><div className="attention-copy"><Icon name="triangle-alert" color="var(--status-warning-fg)"/><span><strong>{NUM(m.semCusto)} vendas sem custo</strong><br/>O resultado está incompleto.</span></div><Btn variant="neutral" size="sm" icon="pencil" onClick={()=>onIrParaAnuncios()}>Revisar custos</Btn></div>}
         {negativos>0&&<div className="attention"><div className="attention-copy"><Icon name="trending-down" color="var(--status-danger-fg)"/><span><strong>{NUM(negativos)} pedidos com prejuízo</strong><br/>Confira os custos e as tarifas dessas vendas.</span></div><Btn variant="neutral" size="sm" icon="arrow-right" onClick={onIrParaPrejuizos}>Ver pedidos</Btn></div>}
@@ -1944,6 +1978,7 @@ function ViewDashboard({dados,loading,periodo,setPeriodo,intervalo,onIntervalo,r
           </Btn>
         </div>
       )}
+      {!loading&&<CartaoNotaCheia pedidos={dados?.pedidos}/>}
       {!loading&&(m.semCusto>0||negativos>0)&&<section aria-label="Pontos de atenção">
         {m.semCusto>0&&<div className="attention"><div className="attention-copy"><Icon name="triangle-alert" color="var(--status-warning-fg)"/><span><strong>{NUM(m.semCusto)} vendas sem custo</strong><br/>O resultado está incompleto.</span></div><Btn variant="neutral" size="sm" icon="pencil" onClick={()=>onIrParaAnuncios()}>Revisar custos</Btn></div>}
         {negativos>0&&<div className="attention"><div className="attention-copy"><Icon name="trending-down" color="var(--status-danger-fg)"/><span><strong>{NUM(negativos)} pedidos com prejuízo</strong><br/>Confira os custos e as tarifas dessas vendas.</span></div><Btn variant="neutral" size="sm" icon="arrow-right" onClick={onIrParaPrejuizos}>Ver pedidos</Btn></div>}
